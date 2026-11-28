@@ -46,23 +46,23 @@ static void test_parse_keys() {
 	{
 		auto (k, ok) = config_parse_key_sequence("C-f");
 		check(ok);
-		check(k == (term_key_value(TermCTL) | (uint32_t)'F'));
+		check(k == (TermCTL | (uint32_t)'F'));
 	}
 	{
 		auto (k, ok) = config_parse_key_sequence("M-x");
 		check(ok);
-		check(k == (term_key_value(TermMETA) | (uint32_t)'X'));
+		check(k == (TermMETA | (uint32_t)'X'));
 	}
 	{
 		auto (k, ok) = config_parse_key_sequence("C-x C-f");
 		check(ok);
-		check(k == (term_key_value(TermCTLX) | term_key_value(TermCTL) |
+		check(k == (TermCTLX | TermCTL |
 			(uint32_t)'F'));
 	}
 	{
 		auto (k, ok) = config_parse_key_sequence("S-TAB");
 		check(ok);
-		check(k == (term_key_value(TermSHIFT) | term_key_value(TermKeyTab)));
+		check(k == (TermSHIFT | TermKeyTab));
 	}
 	{
 		auto (k, ok) = config_parse_key_sequence("");

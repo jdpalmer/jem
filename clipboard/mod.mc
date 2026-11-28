@@ -292,7 +292,7 @@ static bool clipboard_write_osc52(const char[..] text) {
 		 * escape sequence term/mod.mc currently has buffered but not yet
 		 * flushed, tearing it apart -- the "13;15H"/"29;60H" stray-text bug. */
 		term_write(ptr(encoded), out);
-		term_out_flush();
+		term_flush();
 		return true;
 	}
 }

@@ -34,7 +34,8 @@ synchronously for follow-ups—enqueue instead.
 | `file` | Path helpers + load/save/reload |
 | `display` | Redisplay, git gutter/modeline |
 | `runtime` | Command loop, listeners, commands, config/macros/vars |
-| `mode` / `syntax` / `term` / `search` / `regex` | Domain helpers |
+| `mode` / `syntax` / `search` / `regex` | Domain helpers |
+| `term` | (stdlib) Kitty/ANSI TTY + alternate screen |
 | `job` | Async grep/compile/spawn; posts completion via the event ring |
 | `tags` | Project tags load/build, navigation, completion, describe |
 | `json` | DOM JSON for `~/.jem.json` |

@@ -48,10 +48,10 @@ enum {
 			if (!pok || !sok) {
 				return (0, false);
 			}
-			if (pre != (term_key_value(TermCTL) | (uint32_t)'X')) {
+			if (pre != (TermCTL | (uint32_t)'X')) {
 				return (0, false);
 			}
-			return (term_key_value(TermCTLX) | suf, true);
+			return (TermCTLX | suf, true);
 		}
 	}
 
@@ -59,26 +59,26 @@ enum {
 	while (*tok != 0) {
 		const char[..] tv = ranged(tok, strlen(tok) + 1);
 		if ((tv[0] == 'M' || tv[0] == 'm') && tv[1] == '-') {
-			if ((code & term_key_value(TermMETA)) != 0) {
+			if ((code & TermMETA) != 0) {
 				return (0, false);
 			}
-			code |= term_key_value(TermMETA);
+			code |= TermMETA;
 			tok += 2;
 			continue;
 		}
 		if ((tv[0] == 'C' || tv[0] == 'c') && tv[1] == '-') {
-			if ((code & term_key_value(TermCTL)) != 0) {
+			if ((code & TermCTL) != 0) {
 				return (0, false);
 			}
-			code |= term_key_value(TermCTL);
+			code |= TermCTL;
 			tok += 2;
 			continue;
 		}
 		if ((tv[0] == 'S' || tv[0] == 's') && tv[1] == '-') {
-			if ((code & term_key_value(TermSHIFT)) != 0) {
+			if ((code & TermSHIFT) != 0) {
 				return (0, false);
 			}
-			code |= term_key_value(TermSHIFT);
+			code |= TermSHIFT;
 			tok += 2;
 			continue;
 		}
@@ -89,10 +89,10 @@ enum {
 		return (0, false);
 	}
 	if (strcasecmp(tok, "TAB") == 0) {
-		return (code | term_key_value(TermKeyTab), true);
+		return (code | TermKeyTab, true);
 	}
 	if (strcasecmp(tok, "ENTER") == 0 || strcasecmp(tok, "RET") == 0) {
-		return (code | term_key_value(TermKeyEnter), true);
+		return (code | TermKeyEnter, true);
 	}
 	if (strcasecmp(tok, "SPACE") == 0 || strcasecmp(tok, "SPC") == 0) {
 		return (code | (uint32_t)' ', true);
@@ -101,37 +101,37 @@ enum {
 		return (code | (uint32_t)0x7F, true);
 	}
 	if (strcasecmp(tok, "UP") == 0) {
-		return (code | term_key_value(TermKeyUp), true);
+		return (code | TermKeyUp, true);
 	}
 	if (strcasecmp(tok, "DOWN") == 0) {
-		return (code | term_key_value(TermKeyDown), true);
+		return (code | TermKeyDown, true);
 	}
 	if (strcasecmp(tok, "LEFT") == 0) {
-		return (code | term_key_value(TermKeyLeft), true);
+		return (code | TermKeyLeft, true);
 	}
 	if (strcasecmp(tok, "RIGHT") == 0) {
-		return (code | term_key_value(TermKeyRight), true);
+		return (code | TermKeyRight, true);
 	}
 	if (strcasecmp(tok, "HOME") == 0) {
-		return (code | term_key_value(TermKeyHome), true);
+		return (code | TermKeyHome, true);
 	}
 	if (strcasecmp(tok, "END") == 0) {
-		return (code | term_key_value(TermKeyEnd), true);
+		return (code | TermKeyEnd, true);
 	}
 	if (strcasecmp(tok, "PAGEUP") == 0 || strcasecmp(tok, "PGUP") == 0) {
-		return (code | term_key_value(TermKeyPageUp), true);
+		return (code | TermKeyPageUp, true);
 	}
 	if (strcasecmp(tok, "PAGEDOWN") == 0 || strcasecmp(tok, "PGDOWN") == 0 ||
 		strcasecmp(tok, "PGDN") == 0) {
-		return (code | term_key_value(TermKeyPageDown), true);
+		return (code | TermKeyPageDown, true);
 	}
 	if (strcasecmp(tok, "DELETE") == 0 || strcasecmp(tok, "DEL") == 0) {
-		return (code | term_key_value(TermKeyDelete), true);
+		return (code | TermKeyDelete, true);
 	}
 	const char[..] last = ranged(tok, strlen(tok) + 1);
 	if (last[0] != 0 && last[1] == 0) {
 		char b = last[0];
-		if ((code & (term_key_value(TermCTL) | term_key_value(TermMETA))) != 0 &&
+		if ((code & (TermCTL | TermMETA)) != 0 &&
 			b >= 'a' && b <= 'z') {
 			b = (char)(b - ('a' - 'A'));
 		}

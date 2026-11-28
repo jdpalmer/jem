@@ -72,12 +72,12 @@ static void spawn_pause_end() {
 		}
 #ifdef _WIN32
 		/* jem.c/jem.go: Enter only on Windows. */
-		if (key == term_key_value(TermKeyEnter) || key == (uint32_t)'\r' ||
+		if (key == TermKeyEnter || key == (uint32_t)'\r' ||
 			key == (uint32_t)'\n') {
 			break;
 		}
 #else
-		if (key == term_key_value(TermKeyEnter) || key == (uint32_t)'\r' ||
+		if (key == TermKeyEnter || key == (uint32_t)'\r' ||
 			key == (uint32_t)'\n' || key == (uint32_t)' ') {
 			break;
 		}

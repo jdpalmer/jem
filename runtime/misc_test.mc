@@ -106,7 +106,7 @@ static void test_kill_buffer_fuzzy() {
 		if (sel != NULL && !sel.is_scratch()) {
 			break;
 		}
-		(void)fuzzy_buffer_handle_key(term_key_value(TermKeyDown));
+		(void)fuzzy_buffer_handle_key(TermKeyDown);
 		sel = fuzzy_buffer_selected();
 	}
 	check(sel != NULL && !sel.is_scratch());

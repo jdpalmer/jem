@@ -188,13 +188,13 @@ bool cmd_choose_handle_key(uint32_t key) {
 		return false;
 	}
 	int sel = L.ask_phase;
-	if (key == 27 || key == (term_key_value(TermCTL) | (uint32_t)'G') || key == 0x07) {
+	if (key == 27 || key == (TermCTL | (uint32_t)'G') || key == 0x07) {
 		pop_listener();
 		display_set_echo("Quit");
 		return true;
 	}
-	if (key == term_key_value(TermKeyEnter) || key == (uint32_t)'\r' || key == (uint32_t)'\n' ||
-		key == (term_key_value(TermCTL) | (uint32_t)'M') || key == (term_key_value(TermCTL) | (uint32_t)'J')) {
+	if (key == TermKeyEnter || key == (uint32_t)'\r' || key == (uint32_t)'\n' ||
+		key == (TermCTL | (uint32_t)'M') || key == (TermCTL | (uint32_t)'J')) {
 		pop_listener();
 		apply_eol_mode(buf, sel == 0 ? EModeLF : EModeCRLF);
 		return true;
@@ -209,8 +209,8 @@ bool cmd_choose_handle_key(uint32_t key) {
 		apply_eol_mode(buf, EModeCRLF);
 		return true;
 	}
-	if (key == term_key_value(TermKeyLeft) || key == (term_key_value(TermCTL) | (uint32_t)'B') ||
-		key == term_key_value(TermKeyUp)) {
+	if (key == TermKeyLeft || key == (TermCTL | (uint32_t)'B') ||
+		key == TermKeyUp) {
 		if (sel > 0) {
 			sel--;
 		}
@@ -218,8 +218,8 @@ bool cmd_choose_handle_key(uint32_t key) {
 		eol_choose_redraw(sel);
 		return true;
 	}
-	if (key == term_key_value(TermKeyRight) || key == (term_key_value(TermCTL) | (uint32_t)'F') ||
-		key == term_key_value(TermKeyDown)) {
+	if (key == TermKeyRight || key == (TermCTL | (uint32_t)'F') ||
+		key == TermKeyDown) {
 		if (sel < 1) {
 			sel++;
 		}

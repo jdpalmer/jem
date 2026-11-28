@@ -60,7 +60,7 @@ static bool quote_insert_key(uint32_t k, int n) {
 	if (n <= 0) {
 		return true;
 	}
-	if (k == '\n' || k == '\r' || k == term_key_value(TermKeyEnter)) {
+	if (k == '\n' || k == '\r' || k == TermKeyEnter) {
 		char nl = '\n';
 		Location at = w.cursor;
 		buffer_undo.begin_command(w.buffer, at);
@@ -76,8 +76,8 @@ static bool quote_insert_key(uint32_t k, int n) {
 	}
 	/* Strip modifier bits for literal insert of the base character. */
 	{
-		uint32_t base = k & ~term_key_value(TermKeyMask);
-		if ((k & term_key_value(TermKeyMask)) != 0 && base < 128) {
+		uint32_t base = k & ~TermKeyMask;
+		if ((k & TermKeyMask) != 0 && base < 128) {
 			k = base;
 		}
 	}

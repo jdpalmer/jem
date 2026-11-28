@@ -78,7 +78,7 @@ static void test_open_tab_parent_and_accept_file() {
 	check(fuzzy_filename_active());
 
 	/* Tab on ../ should climb out of the temp dir. */
-	check(fuzzy_filename_handle_key(term_key_value(TermKeyTab)) == FuzzyContinue);
+	check(fuzzy_filename_handle_key(TermKeyTab) == FuzzyContinue);
 	{
 		char *text = minibuffer_text();
 		check(text != NULL);
@@ -96,7 +96,7 @@ static void test_open_tab_parent_and_accept_file() {
 	fuzzy_filename_open("Find file: ", str_empty());
 	check(fuzzy_filename_handle_key((uint32_t)'a') == FuzzyContinue);
 	check(fuzzy_filename_handle_key((uint32_t)'l') == FuzzyContinue);
-	check(fuzzy_filename_handle_key(term_key_value(TermKeyEnter)) == FuzzyAccept);
+	check(fuzzy_filename_handle_key(TermKeyEnter) == FuzzyAccept);
 	{
 		char *text = fuzzy_filename_text();
 		check(text != NULL);

@@ -578,15 +578,15 @@ FuzzyKeyResult fuzzy_filename_handle_key(uint32_t key) {
 	if (!g_fn_active) {
 		return FuzzyAbort;
 	}
-	if (key == term_key_value(TermKeyEnter) || key == (uint32_t)'\r' || key == (uint32_t)'\n' ||
-		key == (term_key_value(TermCTL) | (uint32_t)'M') ||
-		key == (term_key_value(TermCTL) | (uint32_t)'J')) {
+	if (key == TermKeyEnter || key == (uint32_t)'\r' || key == (uint32_t)'\n' ||
+		key == (TermCTL | (uint32_t)'M') ||
+		key == (TermCTL | (uint32_t)'J')) {
 		return fn_accept_enter();
 	}
-	if (key == (term_key_value(TermCTL) | (uint32_t)'G') || key == 0x07 || key == 0x1B) {
+	if (key == (TermCTL | (uint32_t)'G') || key == 0x07 || key == 0x1B) {
 		return FuzzyAbort;
 	}
-	if (key == term_key_value(TermKeyTab) || key == (uint32_t)'\t') {
+	if (key == TermKeyTab || key == (uint32_t)'\t') {
 		if (g_fn_match_count > 0 && g_fn_sel < g_fn_match_count) {
 			char full[FnPathCap] = {0};
 			fn_apply_selection_to(full, sizeof(full));
@@ -609,13 +609,13 @@ FuzzyKeyResult fuzzy_filename_handle_key(uint32_t key) {
 		fn_refresh_match_window();
 		return FuzzyContinue;
 	}
-	if (key == term_key_value(TermKeyUp) || key == (term_key_value(TermCTL) | (uint32_t)'P') ||
-		key == term_key_value(TermKeyDown) || key == (term_key_value(TermCTL) | (uint32_t)'N')) {
+	if (key == TermKeyUp || key == (TermCTL | (uint32_t)'P') ||
+		key == TermKeyDown || key == (TermCTL | (uint32_t)'N')) {
 		if (g_fn_match_count == 0) {
 			term_beep();
 		} else {
 			int delta = 1;
-			if (key == term_key_value(TermKeyUp) || key == (term_key_value(TermCTL) | (uint32_t)'P')) {
+			if (key == TermKeyUp || key == (TermCTL | (uint32_t)'P')) {
 				delta = -1;
 			}
 			g_fn_sel = (g_fn_sel + g_fn_match_count + delta) % g_fn_match_count;
@@ -623,17 +623,17 @@ FuzzyKeyResult fuzzy_filename_handle_key(uint32_t key) {
 		fn_refresh_match_window();
 		return FuzzyContinue;
 	}
-	if (key == (term_key_value(TermSHIFT) | term_key_value(TermKeyUp)) ||
-		key == term_key_value(TermKeyPageUp) ||
-		key == (term_key_value(TermSHIFT) | term_key_value(TermKeyDown)) ||
-		key == term_key_value(TermKeyPageDown)) {
+	if (key == (TermSHIFT | TermKeyUp) ||
+		key == TermKeyPageUp ||
+		key == (TermSHIFT | TermKeyDown) ||
+		key == TermKeyPageDown) {
 		if (g_fn_match_count == 0) {
 			term_beep();
 		} else {
 			int delta = fn_page_size();
 			int prev = g_fn_sel;
-			if (key == (term_key_value(TermSHIFT) | term_key_value(TermKeyUp)) ||
-				key == term_key_value(TermKeyPageUp)) {
+			if (key == (TermSHIFT | TermKeyUp) ||
+				key == TermKeyPageUp) {
 				delta = -delta;
 			}
 			g_fn_sel += delta;
@@ -645,13 +645,13 @@ FuzzyKeyResult fuzzy_filename_handle_key(uint32_t key) {
 		fn_refresh_match_window();
 		return FuzzyContinue;
 	}
-	if (key == (term_key_value(TermCTL) | (uint32_t)'H') || key == 127) {
+	if (key == (TermCTL | (uint32_t)'H') || key == 127) {
 		if (minibuffer_backspace()) {
 			changed = true;
 		} else {
 			term_beep();
 		}
-	} else if (key >= 32 && (key & term_key_value(TermKeyMask)) == 0 && key < 0x10000000) {
+	} else if (key >= 32 && (key & TermKeyMask) == 0 && key < 0x10000000) {
 		if (minibuffer_insert(key)) {
 			changed = true;
 		} else {

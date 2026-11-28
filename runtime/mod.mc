@@ -135,36 +135,36 @@ static bool g_escape_pending;
 /* Map raw bytes to editor keys (jem.go/display.DecodeKeyChar). */
 static uint32_t decode_key_char(uint32_t key) {
 	if (key == (uint32_t)'\t') {
-		return term_key_value(TermKeyTab);
+		return TermKeyTab;
 	}
 	if (key == (uint32_t)'\r' || key == (uint32_t)'\n') {
-		return term_key_value(TermKeyEnter);
+		return TermKeyEnter;
 	}
 	if (key == 0x1B) {
 		return 0x1B;
 	}
 	if (key == 0) {
-		return term_key_value(TermCTL) | (uint32_t)' ';
+		return TermCTL | (uint32_t)' ';
 	}
 	if (key >= (uint32_t)0x01 && key <= (uint32_t)0x1F) {
-		return term_key_value(TermCTL) | (key + (uint32_t)'@');
+		return TermCTL | (key + (uint32_t)'@');
 	}
 	return key;
 }
 
 /* Esc-as-Meta: lowercase letters become META|Upper (jem.go ApplyMetaPrefixToKey). */
 static uint32_t apply_meta_prefix(uint32_t k) {
-	if ((k & term_key_value(TermKeyMask)) == 0 && k >= (uint32_t)'a' && k <= (uint32_t)'z') {
-		return term_key_value(TermMETA) | (k - ((uint32_t)'a' - (uint32_t)'A'));
+	if ((k & TermKeyMask) == 0 && k >= (uint32_t)'a' && k <= (uint32_t)'z') {
+		return TermMETA | (k - ((uint32_t)'a' - (uint32_t)'A'));
 	}
-	return k | term_key_value(TermMETA);
+	return k | TermMETA;
 }
 
 /* Kitty Alt+letter reports lowercase; bindings use META|'X'. */
 static uint32_t normalize_meta_case(uint32_t k) {
-	uint32_t base = k & ~term_key_value(TermKeyMask);
-	if ((k & term_key_value(TermMETA)) != 0 && base >= (uint32_t)'a' && base <= (uint32_t)'z') {
-		return (k & term_key_value(TermKeyMask)) | (base - ((uint32_t)'a' - (uint32_t)'A'));
+	uint32_t base = k & ~TermKeyMask;
+	if ((k & TermMETA) != 0 && base >= (uint32_t)'a' && base <= (uint32_t)'z') {
+		return (k & TermKeyMask) | (base - ((uint32_t)'a' - (uint32_t)'A'));
 	}
 	return k;
 }
@@ -2064,41 +2064,41 @@ static void format_key_chord(uint32_t code, char *out, size_t cap) {
 	if (out != NULL && cap > 0) {
 		*out = 0;
 	}
-	if ((code & term_key_value(TermMETA)) != 0) {
+	if ((code & TermMETA) != 0) {
 		append_key_text(out, cap, "M-");
 	}
-	if ((code & term_key_value(TermCTL)) != 0) {
+	if ((code & TermCTL) != 0) {
 		append_key_text(out, cap, "C-");
 	}
-	if ((code & term_key_value(TermSHIFT)) != 0) {
+	if ((code & TermSHIFT) != 0) {
 		append_key_text(out, cap, "S-");
 	}
-	uint32_t base = code & ~term_key_value(TermKeyMask);
-	if (base == term_key_value(TermKeyTab)) {
+	uint32_t base = code & ~TermKeyMask;
+	if (base == TermKeyTab) {
 		append_key_text(out, cap, "TAB");
-	} else if (base == term_key_value(TermKeyEnter)) {
+	} else if (base == TermKeyEnter) {
 		append_key_text(out, cap, "ENTER");
 	} else if (base == (uint32_t)' ') {
 		append_key_text(out, cap, "SPC");
 	} else if (base == 0x7F) {
 		append_key_text(out, cap, "BACKSPACE");
-	} else if (base == term_key_value(TermKeyUp)) {
+	} else if (base == TermKeyUp) {
 		append_key_text(out, cap, "UP");
-	} else if (base == term_key_value(TermKeyDown)) {
+	} else if (base == TermKeyDown) {
 		append_key_text(out, cap, "DOWN");
-	} else if (base == term_key_value(TermKeyLeft)) {
+	} else if (base == TermKeyLeft) {
 		append_key_text(out, cap, "LEFT");
-	} else if (base == term_key_value(TermKeyRight)) {
+	} else if (base == TermKeyRight) {
 		append_key_text(out, cap, "RIGHT");
-	} else if (base == term_key_value(TermKeyHome)) {
+	} else if (base == TermKeyHome) {
 		append_key_text(out, cap, "HOME");
-	} else if (base == term_key_value(TermKeyEnd)) {
+	} else if (base == TermKeyEnd) {
 		append_key_text(out, cap, "END");
-	} else if (base == term_key_value(TermKeyPageUp)) {
+	} else if (base == TermKeyPageUp) {
 		append_key_text(out, cap, "PGUP");
-	} else if (base == term_key_value(TermKeyPageDown)) {
+	} else if (base == TermKeyPageDown) {
 		append_key_text(out, cap, "PGDOWN");
-	} else if (base == term_key_value(TermKeyDelete)) {
+	} else if (base == TermKeyDelete) {
 		append_key_text(out, cap, "DEL");
 	} else if (base < 0x80) {
 		ch[0] = (char)base;
@@ -2110,20 +2110,20 @@ static void format_key_chord(uint32_t code, char *out, size_t cap) {
 }
 
 static void format_key_label(uint32_t code, char *out, size_t cap) {
-	if ((code & term_key_value(TermCTLX)) != 0) {
+	if ((code & TermCTLX) != 0) {
 		if (out != NULL && cap > 0) {
 			*out = 0;
 		}
 		append_key_text(out, cap, "C-x ");
-		format_key_chord(code & ~term_key_value(TermCTLX), out + strlen(out), cap - strlen(out));
+		format_key_chord(code & ~TermCTLX, out + strlen(out), cap - strlen(out));
 		return;
 	}
 	format_key_chord(code, out, cap);
 }
 
 static bool key_is_mouse(uint32_t code) {
-	uint32_t base = code & ~term_key_value(TermKeyMask);
-	return base >= term_key_value(TermMouseLeft) && base <= term_key_value(TermMouseDrag);
+	uint32_t base = code & ~TermKeyMask;
+	return base >= TermMouseLeft && base <= TermMouseDrag;
 }
 
 void command_bind_label(CommandFn fn, char *out, size_t cap) {
@@ -2280,87 +2280,87 @@ void init_commands() {
 	reg_cmd("save-buffers-kill-terminal", cmd_quit);
 	reg_cmd("execute-extended-command", cmd_execute_extended);
 
-	bind_key(term_key_value(TermKeyRight), cmd_forward_char);
-	bind_key(term_key_value(TermKeyLeft), cmd_backward_char);
-	bind_key(term_key_value(TermKeyDown), cmd_next_line);
-	bind_key(term_key_value(TermKeyUp), cmd_prev_line);
-	bind_key(term_key_value(TermSHIFT) | term_key_value(TermKeyRight), cmd_forward_word);
-	bind_key(term_key_value(TermSHIFT) | term_key_value(TermKeyLeft), cmd_backward_word);
-	bind_key(term_key_value(TermSHIFT) | term_key_value(TermKeyDown), cmd_forward_page);
-	bind_key(term_key_value(TermSHIFT) | term_key_value(TermKeyUp), cmd_backward_page);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'F', cmd_forward_word);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'B', cmd_backward_word);
-	bind_key(term_key_value(TermCTL) | term_key_value(TermMETA) | (uint32_t)'F', cmd_forward_sexp);
-	bind_key(term_key_value(TermCTL) | term_key_value(TermMETA) | (uint32_t)'B', cmd_backward_sexp);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'\\', cmd_goto_match);
-	bind_key(term_key_value(TermCTL) | term_key_value(TermMETA) | (uint32_t)'A', cmd_beginning_of_defun);
-	bind_key(term_key_value(TermCTL) | term_key_value(TermMETA) | (uint32_t)'E', cmd_end_of_defun);
-	bind_key(term_key_value(TermCTL) | term_key_value(TermMETA) | (uint32_t)'H', cmd_mark_defun);
-	bind_key(term_key_value(TermKeyPageDown), cmd_forward_page);
-	bind_key(term_key_value(TermKeyPageUp), cmd_backward_page);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'V', cmd_forward_page);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'V', cmd_backward_page);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'F', cmd_forward_char);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'B', cmd_backward_char);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'N', cmd_next_line);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'P', cmd_prev_line);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'A', cmd_beginning_of_line);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'E', cmd_end_of_line);
-	bind_key(term_key_value(TermKeyHome), cmd_beginning_of_line);
-	bind_key(term_key_value(TermKeyEnd), cmd_end_of_line);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'<', cmd_goto_bof);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'>', cmd_goto_eof);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'M', cmd_back_to_indentation);
-	bind_key(term_key_value(TermKeyEnter), cmd_newline_and_indent);
+	bind_key(TermKeyRight, cmd_forward_char);
+	bind_key(TermKeyLeft, cmd_backward_char);
+	bind_key(TermKeyDown, cmd_next_line);
+	bind_key(TermKeyUp, cmd_prev_line);
+	bind_key(TermSHIFT | TermKeyRight, cmd_forward_word);
+	bind_key(TermSHIFT | TermKeyLeft, cmd_backward_word);
+	bind_key(TermSHIFT | TermKeyDown, cmd_forward_page);
+	bind_key(TermSHIFT | TermKeyUp, cmd_backward_page);
+	bind_key(TermMETA | (uint32_t)'F', cmd_forward_word);
+	bind_key(TermMETA | (uint32_t)'B', cmd_backward_word);
+	bind_key(TermCTL | TermMETA | (uint32_t)'F', cmd_forward_sexp);
+	bind_key(TermCTL | TermMETA | (uint32_t)'B', cmd_backward_sexp);
+	bind_key(TermCTL | (uint32_t)'\\', cmd_goto_match);
+	bind_key(TermCTL | TermMETA | (uint32_t)'A', cmd_beginning_of_defun);
+	bind_key(TermCTL | TermMETA | (uint32_t)'E', cmd_end_of_defun);
+	bind_key(TermCTL | TermMETA | (uint32_t)'H', cmd_mark_defun);
+	bind_key(TermKeyPageDown, cmd_forward_page);
+	bind_key(TermKeyPageUp, cmd_backward_page);
+	bind_key(TermCTL | (uint32_t)'V', cmd_forward_page);
+	bind_key(TermMETA | (uint32_t)'V', cmd_backward_page);
+	bind_key(TermCTL | (uint32_t)'F', cmd_forward_char);
+	bind_key(TermCTL | (uint32_t)'B', cmd_backward_char);
+	bind_key(TermCTL | (uint32_t)'N', cmd_next_line);
+	bind_key(TermCTL | (uint32_t)'P', cmd_prev_line);
+	bind_key(TermCTL | (uint32_t)'A', cmd_beginning_of_line);
+	bind_key(TermCTL | (uint32_t)'E', cmd_end_of_line);
+	bind_key(TermKeyHome, cmd_beginning_of_line);
+	bind_key(TermKeyEnd, cmd_end_of_line);
+	bind_key(TermMETA | (uint32_t)'<', cmd_goto_bof);
+	bind_key(TermMETA | (uint32_t)'>', cmd_goto_eof);
+	bind_key(TermMETA | (uint32_t)'M', cmd_back_to_indentation);
+	bind_key(TermKeyEnter, cmd_newline_and_indent);
 	bind_key((uint32_t)'\r', cmd_newline_and_indent);
 	bind_key((uint32_t)'\n', cmd_newline_and_indent);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'J', cmd_newline_and_indent);
-	bind_key(term_key_value(TermKeyTab), cmd_indent_line);
+	bind_key(TermCTL | (uint32_t)'J', cmd_newline_and_indent);
+	bind_key(TermKeyTab, cmd_indent_line);
 	bind_key((uint32_t)'}', cmd_close_brace);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'O', cmd_open_line);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'H', cmd_delete_backward);
+	bind_key(TermCTL | (uint32_t)'O', cmd_open_line);
+	bind_key(TermCTL | (uint32_t)'H', cmd_delete_backward);
 	bind_key(127, cmd_delete_backward);
-	bind_key(term_key_value(TermKeyDelete), cmd_delete_forward);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'D', cmd_delete_forward);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'D', cmd_delete_word_forward);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'H', cmd_delete_word_backward);
-	bind_key(term_key_value(TermMETA) | 0x7F, cmd_delete_word_backward);
-	bind_key(term_key_value(TermCTL) | (uint32_t)' ', cmd_set_mark);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'W', cmd_kill_region);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'W', cmd_copy_region);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'K', cmd_kill_line);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'Y', cmd_yank);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'Z', cmd_undo);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'T', cmd_transpose_chars);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'T', cmd_transpose_words);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'L', cmd_lower_word);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'U', cmd_upper_word);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'C', cmd_cap_word);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'\\', cmd_trim_whitespace);
-	bind_key(term_key_value(TermMETA) | (uint32_t)';', mode_comment_dwim);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'Q', mode_fill_paragraph);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'Q', cmd_quote);
-	bind_key(term_key_value(TermMouseLeft), cmd_mouse_left);
-	bind_key(term_key_value(TermMouseDrag), cmd_mouse_drag);
-	bind_key(term_key_value(TermMouseWheelUp), cmd_mouse_wheel_up);
-	bind_key(term_key_value(TermMouseWheelDown), cmd_mouse_wheel_down);
-	bind_key(term_key_value(TermCTLX) | (uint32_t)'D', cmd_insert_date);
-	bind_key(term_key_value(TermCTLX) | (uint32_t)'=', cmd_show_position);
-	bind_key(term_key_value(TermCTLX) | (uint32_t)'!', cmd_spawn);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'!', cmd_spawn_cli);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'L', cmd_refresh);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'S', cmd_isearch_forward);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'R', cmd_isearch_backward);
-	bind_key(term_key_value(TermMETA) | term_key_value(TermCTL) | (uint32_t)'S', cmd_isearch_re_forward);
-	bind_key(term_key_value(TermMETA) | term_key_value(TermCTL) | (uint32_t)'R', cmd_isearch_re_backward);
-	bind_key(term_key_value(TermCTL) | (uint32_t)'U', cmd_universal_argument);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'X', cmd_execute_extended);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'%', cmd_query_replace);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'G', cmd_goto_line);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'.', cmd_goto_tag);
-	bind_key(term_key_value(TermSHIFT) | term_key_value(TermKeyTab), cmd_complete_symbol);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'/', cmd_complete_symbol);
-	bind_key(term_key_value(TermMETA) | (uint32_t)'?', cmd_describe_symbol);
+	bind_key(TermKeyDelete, cmd_delete_forward);
+	bind_key(TermCTL | (uint32_t)'D', cmd_delete_forward);
+	bind_key(TermMETA | (uint32_t)'D', cmd_delete_word_forward);
+	bind_key(TermMETA | (uint32_t)'H', cmd_delete_word_backward);
+	bind_key(TermMETA | 0x7F, cmd_delete_word_backward);
+	bind_key(TermCTL | (uint32_t)' ', cmd_set_mark);
+	bind_key(TermCTL | (uint32_t)'W', cmd_kill_region);
+	bind_key(TermMETA | (uint32_t)'W', cmd_copy_region);
+	bind_key(TermCTL | (uint32_t)'K', cmd_kill_line);
+	bind_key(TermCTL | (uint32_t)'Y', cmd_yank);
+	bind_key(TermCTL | (uint32_t)'Z', cmd_undo);
+	bind_key(TermCTL | (uint32_t)'T', cmd_transpose_chars);
+	bind_key(TermMETA | (uint32_t)'T', cmd_transpose_words);
+	bind_key(TermMETA | (uint32_t)'L', cmd_lower_word);
+	bind_key(TermMETA | (uint32_t)'U', cmd_upper_word);
+	bind_key(TermMETA | (uint32_t)'C', cmd_cap_word);
+	bind_key(TermMETA | (uint32_t)'\\', cmd_trim_whitespace);
+	bind_key(TermMETA | (uint32_t)';', mode_comment_dwim);
+	bind_key(TermMETA | (uint32_t)'Q', mode_fill_paragraph);
+	bind_key(TermCTL | (uint32_t)'Q', cmd_quote);
+	bind_key(TermMouseLeft, cmd_mouse_left);
+	bind_key(TermMouseDrag, cmd_mouse_drag);
+	bind_key(TermMouseWheelUp, cmd_mouse_wheel_up);
+	bind_key(TermMouseWheelDown, cmd_mouse_wheel_down);
+	bind_key(TermCTLX | (uint32_t)'D', cmd_insert_date);
+	bind_key(TermCTLX | (uint32_t)'=', cmd_show_position);
+	bind_key(TermCTLX | (uint32_t)'!', cmd_spawn);
+	bind_key(TermMETA | (uint32_t)'!', cmd_spawn_cli);
+	bind_key(TermCTL | (uint32_t)'L', cmd_refresh);
+	bind_key(TermCTL | (uint32_t)'S', cmd_isearch_forward);
+	bind_key(TermCTL | (uint32_t)'R', cmd_isearch_backward);
+	bind_key(TermMETA | TermCTL | (uint32_t)'S', cmd_isearch_re_forward);
+	bind_key(TermMETA | TermCTL | (uint32_t)'R', cmd_isearch_re_backward);
+	bind_key(TermCTL | (uint32_t)'U', cmd_universal_argument);
+	bind_key(TermMETA | (uint32_t)'X', cmd_execute_extended);
+	bind_key(TermMETA | (uint32_t)'%', cmd_query_replace);
+	bind_key(TermMETA | (uint32_t)'G', cmd_goto_line);
+	bind_key(TermMETA | (uint32_t)'.', cmd_goto_tag);
+	bind_key(TermSHIFT | TermKeyTab, cmd_complete_symbol);
+	bind_key(TermMETA | (uint32_t)'/', cmd_complete_symbol);
+	bind_key(TermMETA | (uint32_t)'?', cmd_describe_symbol);
 }
 
 static bool execute(CommandFn fn, bool f, int n) {
@@ -2400,7 +2400,7 @@ static bool handle_listener_key(uint32_t key) {
 			if (fn != NULL) {
 				return execute(fn, f, n);
 			}
-			if (key >= 32 && key < 0x110000 && (key & term_key_value(TermKeyMask)) == 0 && key < 0x10000000) {
+			if (key >= 32 && key < 0x110000 && (key & TermKeyMask) == 0 && key < 0x10000000) {
 				g_pending_insert = key;
 				return execute(cmd_insert_pending, f, n);
 			}
@@ -2430,14 +2430,14 @@ static bool handle_listener_key(uint32_t key) {
 		}
 		search_format_isearch_prompt(isearch_prefix, sizeof(isearch_prefix),
 			isearch_label, isearch_buf);
-		if (key == (term_key_value(TermCTL) | (uint32_t)'G') || key == 27) {
+		if (key == (TermCTL | (uint32_t)'G') || key == 27) {
 			search_end();
 			pop_listener();
 			display_set_echo("");
 			return true;
 		}
-		if (key == (term_key_value(TermCTL) | (uint32_t)'S') ||
-			key == (term_key_value(TermMETA) | term_key_value(TermCTL) | (uint32_t)'S')) {
+		if (key == (TermCTL | (uint32_t)'S') ||
+			key == (TermMETA | TermCTL | (uint32_t)'S')) {
 			search_next();
 			if (*search_last_error() != 0) {
 				char err[80] = {0};
@@ -2446,8 +2446,8 @@ static bool handle_listener_key(uint32_t key) {
 			}
 			return true;
 		}
-		if (key == (term_key_value(TermCTL) | (uint32_t)'R') ||
-			key == (term_key_value(TermMETA) | term_key_value(TermCTL) | (uint32_t)'R')) {
+		if (key == (TermCTL | (uint32_t)'R') ||
+			key == (TermMETA | TermCTL | (uint32_t)'R')) {
 			g_search_force_backward();
 			search_next();
 			if (*search_last_error() != 0) {
@@ -2457,7 +2457,7 @@ static bool handle_listener_key(uint32_t key) {
 			}
 			return true;
 		}
-		if (key == (term_key_value(TermCTL) | (uint32_t)'H') || key == 127) {
+		if (key == (TermCTL | (uint32_t)'H') || key == 127) {
 			search_backspace();
 			search_update();
 			if (*search_last_error() != 0) {
@@ -2471,7 +2471,7 @@ static bool handle_listener_key(uint32_t key) {
 			}
 			return true;
 		}
-		if (key == term_key_value(TermKeyEnter)) {
+		if (key == TermKeyEnter) {
 			char *needle = search_needle();
 			if (needle != NULL && *needle != 0) {
 				minibuffer_history_add(needle);
@@ -2623,7 +2623,7 @@ static bool handle_listener_key(uint32_t key) {
 		return cmd_var_fuzzy_on_abort();
 	}
 	if (L.kind == ListenerAskString || L.kind == ListenerAskYesNo || L.kind == ListenerReplace) {
-		if (key == 27 || key == (term_key_value(TermCTL) | (uint32_t)'G')) {
+		if (key == 27 || key == (TermCTL | (uint32_t)'G')) {
 			minibuffer_cancel();
 			if (L.kind == ListenerReplace) {
 				search_end();
@@ -2634,8 +2634,8 @@ static bool handle_listener_key(uint32_t key) {
 		}
 		if ((L.kind == ListenerAskString ||
 			(L.kind == ListenerReplace && L.ask_phase < 2)) &&
-			(key == term_key_value(TermKeyUp) ||
-				key == (term_key_value(TermCTL) | (uint32_t)'P'))) {
+			(key == TermKeyUp ||
+				key == (TermCTL | (uint32_t)'P'))) {
 			if (!minibuffer_step_history(-1)) {
 				term_beep();
 			}
@@ -2643,8 +2643,8 @@ static bool handle_listener_key(uint32_t key) {
 		}
 		if ((L.kind == ListenerAskString ||
 			(L.kind == ListenerReplace && L.ask_phase < 2)) &&
-			(key == term_key_value(TermKeyDown) ||
-				key == (term_key_value(TermCTL) | (uint32_t)'N'))) {
+			(key == TermKeyDown ||
+				key == (TermCTL | (uint32_t)'N'))) {
 			if (!minibuffer_step_history(1)) {
 				term_beep();
 			}
@@ -2722,7 +2722,7 @@ static bool handle_listener_key(uint32_t key) {
 			}
 			return true;
 		}
-		if (key == term_key_value(TermKeyEnter)) {
+		if (key == TermKeyEnter) {
 			char text_copy[1024] = {0};
 			char ask_copy[512] = {0};
 			char *raw = minibuffer_text();
@@ -2912,7 +2912,7 @@ static bool handle_listener_key(uint32_t key) {
 				display_set_echo("Replaced");
 				return true;
 			}
-			if (key == 27 || key == (term_key_value(TermCTL) | (uint32_t)'G')) {
+			if (key == 27 || key == (TermCTL | (uint32_t)'G')) {
 				pop_listener();
 				search_end();
 				display_set_echo("");
@@ -2920,18 +2920,18 @@ static bool handle_listener_key(uint32_t key) {
 			}
 			return true;
 		}
-		if (key == (term_key_value(TermCTL) | (uint32_t)'H') || key == 127) {
+		if (key == (TermCTL | (uint32_t)'H') || key == 127) {
 			minibuffer_backspace();
 			return true;
 		}
-		if (key >= 32 && (key & term_key_value(TermKeyMask)) == 0 && key < 0x10000000) {
+		if (key >= 32 && (key & TermKeyMask) == 0 && key < 0x10000000) {
 			minibuffer_insert(key);
 			return true;
 		}
 		return true;
 	}
 	if (L.kind == ListenerCtlx) {
-		uint32_t combined = term_key_value(TermCTLX) | key;
+		uint32_t combined = TermCTLX | key;
 		CommandFn fn = {0};
 		bool f = L.universal_f;
 		int n = L.universal_n;
@@ -2939,25 +2939,25 @@ static bool handle_listener_key(uint32_t key) {
 		if (n < 1) {
 			n = 1;
 		}
-		if (key == (term_key_value(TermCTL) | (uint32_t)'C') || key == (uint32_t)'c') {
+		if (key == (TermCTL | (uint32_t)'C') || key == (uint32_t)'c') {
 			return execute(cmd_quit, f, n);
 		}
-		if (key == (term_key_value(TermCTL) | (uint32_t)'S') || key == (uint32_t)'s') {
+		if (key == (TermCTL | (uint32_t)'S') || key == (uint32_t)'s') {
 			return execute(cmd_save_buffer, f, n);
 		}
-		if (key == (term_key_value(TermCTL) | (uint32_t)'F') || key == (uint32_t)'f') {
+		if (key == (TermCTL | (uint32_t)'F') || key == (uint32_t)'f') {
 			return execute(cmd_find_file, f, n);
 		}
-		if (key == (term_key_value(TermCTL) | (uint32_t)'W') || key == (uint32_t)'w' || key == (uint32_t)'W') {
+		if (key == (TermCTL | (uint32_t)'W') || key == (uint32_t)'w' || key == (uint32_t)'W') {
 			return execute(cmd_write_file, f, n);
 		}
-		if (key == (term_key_value(TermCTL) | (uint32_t)'R') || key == (uint32_t)'r') {
+		if (key == (TermCTL | (uint32_t)'R') || key == (uint32_t)'r') {
 			return execute(cmd_read_file, f, n);
 		}
-		if (key == (term_key_value(TermCTL) | (uint32_t)'V') || key == (uint32_t)'v') {
+		if (key == (TermCTL | (uint32_t)'V') || key == (uint32_t)'v') {
 			return execute(cmd_revert_file, f, n);
 		}
-		if (key == (term_key_value(TermCTL) | (uint32_t)'K') || key == (uint32_t)'k') {
+		if (key == (TermCTL | (uint32_t)'K') || key == (uint32_t)'k') {
 			return execute(cmd_kill_buffer, f, n);
 		}
 		if (key == (uint32_t)'D' || key == (uint32_t)'d') {
@@ -2969,7 +2969,7 @@ static bool handle_listener_key(uint32_t key) {
 		if (key == (uint32_t)'!') {
 			return execute(cmd_spawn, f, n);
 		}
-		if (key == (uint32_t)'b' || key == (uint32_t)'B' || key == (term_key_value(TermCTL) | (uint32_t)'B')) {
+		if (key == (uint32_t)'b' || key == (uint32_t)'B' || key == (TermCTL | (uint32_t)'B')) {
 			return execute(cmd_use_buffer, f, n);
 		}
 		if (key == (uint32_t)'2') {
@@ -3000,27 +3000,27 @@ static bool handle_listener_key(uint32_t key) {
 			return execute(cmd_toggle_theme, f, n);
 		}
 		/* C-x C-o — delete blank lines */
-		if (key == (term_key_value(TermCTL) | (uint32_t)'O') || key == (term_key_value(TermCTL) | (uint32_t)'o')) {
+		if (key == (TermCTL | (uint32_t)'O') || key == (TermCTL | (uint32_t)'o')) {
 			return execute(cmd_delete_blank_lines, f, n);
 		}
 		/* C-x C-t — transpose lines */
-		if (key == (term_key_value(TermCTL) | (uint32_t)'T') || key == (term_key_value(TermCTL) | (uint32_t)'t')) {
+		if (key == (TermCTL | (uint32_t)'T') || key == (TermCTL | (uint32_t)'t')) {
 			return execute(cmd_transpose_lines, f, n);
 		}
 		/* C-x C-u — upcase region */
-		if (key == (term_key_value(TermCTL) | (uint32_t)'U') || key == (term_key_value(TermCTL) | (uint32_t)'u')) {
+		if (key == (TermCTL | (uint32_t)'U') || key == (TermCTL | (uint32_t)'u')) {
 			return execute(cmd_upper_region, f, n);
 		}
 		/* C-x C-l — downcase region */
-		if (key == (term_key_value(TermCTL) | (uint32_t)'L') || key == (term_key_value(TermCTL) | (uint32_t)'l')) {
+		if (key == (TermCTL | (uint32_t)'L') || key == (TermCTL | (uint32_t)'l')) {
 			return execute(cmd_lower_region, f, n);
 		}
 		/* C-x C-x — exchange point and mark */
-		if (key == (term_key_value(TermCTL) | (uint32_t)'X') || key == (term_key_value(TermCTL) | (uint32_t)'x')) {
+		if (key == (TermCTL | (uint32_t)'X') || key == (TermCTL | (uint32_t)'x')) {
 			return execute(cmd_exchange_point_and_mark, f, n);
 		}
 		/* C-x C-SPC — pop mark */
-		if (key == (term_key_value(TermCTL) | (uint32_t)' ')) {
+		if (key == (TermCTL | (uint32_t)' ')) {
 			return execute(cmd_mark_pop, f, n);
 		}
 		/* C-x SPC — push mark */
@@ -3058,12 +3058,12 @@ static bool handle_key(uint32_t key) {
 		(void)handle_listener_key(key);
 		return g_app.running;
 	}
-	if (key == (term_key_value(TermCTL) | (uint32_t)'X')) {
+	if (key == (TermCTL | (uint32_t)'X')) {
 		push_listener(ListenerCtlx);
 		display_set_echo("C-x-");
 		return true;
 	}
-	if (key == (term_key_value(TermCTL) | (uint32_t)'G')) {
+	if (key == (TermCTL | (uint32_t)'G')) {
 		if (job_running()) {
 			job_cancel();
 			return true;
@@ -3076,7 +3076,7 @@ static bool handle_key(uint32_t key) {
 		return execute(fn, false, 1);
 	}
 	/* self-insert printable */
-	if (key >= 32 && (key & term_key_value(TermKeyMask)) == 0 && key < 0x10000000) {
+	if (key >= 32 && (key & TermKeyMask) == 0 && key < 0x10000000) {
 		g_pending_insert = key;
 		return execute(cmd_insert_pending, false, 1);
 	}
@@ -3155,6 +3155,14 @@ void runtime_after_buffer_edit(Buffer *buf, Location begin, Location end, Locati
 	mouse_after_buffer_edit(buf);
 }
 
+static void term_event_on_paste(char *data, size_t n) {
+	event_enqueue(event_paste(data, n));
+}
+
+static void term_event_on_resize() {
+	event_enqueue(event_resize());
+}
+
 void runtime_run(const char[..][..] args) {
 	memset(&g_app, 0, sizeof(g_app));
 	g_app.running = true;
@@ -3166,8 +3174,18 @@ void runtime_run(const char[..][..] args) {
 	init_commands();
 	job_init();
 
-	if (!term_open()) {
-		os_exit(1);
+	{
+		TermConfig cfg = { 0 };
+		cstr_write(cfg.prog, "jem");
+		cfg.require_kitty = true;
+		cfg.mouse = true;
+		cfg.allow_non_tty = true;
+		cfg.reserve_bottom = 1;
+		cfg.on_paste = term_event_on_paste;
+		cfg.on_resize = term_event_on_resize;
+		if (!term_open(cfg)) {
+			os_exit(1);
+		}
 	}
 	/* Restore cooked/main screen before panic/bounds lines hit stderr. */
 	crash_init(term_close);
@@ -3235,9 +3253,9 @@ void runtime_run(const char[..][..] args) {
 			auto (key, ok) = term_try_read_key(0);
 			while (ok) {
 				uint32_t editor_key = 0;
-				if (key != term_key_value(TermKeyPasteComplete) &&
+				if (key != TermKeyPasteComplete &&
 					prepare_editor_key(key, &editor_key)) {
-					if (editor_key == term_key_value(TermMouseDrag)) {
+					if (editor_key == TermMouseDrag) {
 						event_enqueue_key_coalesced(editor_key);
 					} else {
 						event_enqueue(event_key(editor_key));
@@ -3257,9 +3275,9 @@ void runtime_run(const char[..][..] args) {
 			auto (key, ok) = term_try_read_key(100);
 			while (ok) {
 				uint32_t editor_key = 0;
-				if (key != term_key_value(TermKeyPasteComplete) &&
+				if (key != TermKeyPasteComplete &&
 					prepare_editor_key(key, &editor_key)) {
-					if (editor_key == term_key_value(TermMouseDrag)) {
+					if (editor_key == TermMouseDrag) {
 						event_enqueue_key_coalesced(editor_key);
 					} else {
 						event_enqueue(event_key(editor_key));
