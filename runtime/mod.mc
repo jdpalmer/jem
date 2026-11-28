@@ -3140,8 +3140,8 @@ void runtime_after_buffer_edit(Buffer *buf, Location begin, Location end, Locati
 	mouse_after_buffer_edit(buf);
 }
 
-static void term_event_on_paste(char *data, size_t n) {
-	event_enqueue(event_paste(data, n));
+static void term_event_on_paste(char[..] data) {
+	event_enqueue(event_paste(ptr(data), len(data)));
 }
 
 static void term_event_on_resize() {
