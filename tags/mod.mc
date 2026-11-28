@@ -144,7 +144,7 @@ static bool tag_list_append(TagList *list, TagEntry *entry) {
 	}
 	*copy = (TagEntry){0};
 	{
-		auto (ok, s) = str_dup(entry.name);
+		auto (s, ok) = str_dup(entry.name);
 		if (!ok) {
 			tag_entry_free(copy);
 			free(copy);
@@ -153,7 +153,7 @@ static bool tag_list_append(TagList *list, TagEntry *entry) {
 		copy.name = s;
 	}
 	{
-		auto (ok, s) = str_dup(entry.path);
+		auto (s, ok) = str_dup(entry.path);
 		if (!ok) {
 			tag_entry_free(copy);
 			free(copy);
@@ -162,7 +162,7 @@ static bool tag_list_append(TagList *list, TagEntry *entry) {
 		copy.path = s;
 	}
 	{
-		auto (ok, s) = str_dup(entry.kind);
+		auto (s, ok) = str_dup(entry.kind);
 		if (!ok) {
 			tag_entry_free(copy);
 			free(copy);
@@ -171,7 +171,7 @@ static bool tag_list_append(TagList *list, TagEntry *entry) {
 		copy.kind = s;
 	}
 	{
-		auto (ok, s) = str_dup(entry.signature);
+		auto (s, ok) = str_dup(entry.signature);
 		if (!ok) {
 			tag_entry_free(copy);
 			free(copy);
@@ -180,7 +180,7 @@ static bool tag_list_append(TagList *list, TagEntry *entry) {
 		copy.signature = s;
 	}
 	{
-		auto (ok, s) = str_dup(entry.scope);
+		auto (s, ok) = str_dup(entry.scope);
 		if (!ok) {
 			tag_entry_free(copy);
 			free(copy);
@@ -189,7 +189,7 @@ static bool tag_list_append(TagList *list, TagEntry *entry) {
 		copy.scope = s;
 	}
 	{
-		auto (ok, s) = str_dup(entry.typeref);
+		auto (s, ok) = str_dup(entry.typeref);
 		if (!ok) {
 			tag_entry_free(copy);
 			free(copy);
@@ -198,7 +198,7 @@ static bool tag_list_append(TagList *list, TagEntry *entry) {
 		copy.typeref = s;
 	}
 	{
-		auto (ok, s) = str_dup(entry.pattern);
+		auto (s, ok) = str_dup(entry.pattern);
 		if (!ok) {
 			tag_entry_free(copy);
 			free(copy);
@@ -396,7 +396,7 @@ static int tag_parse_line(char *line, char *tags_dir, TagEntry *out) {
 				tag_json_fields_free(&f);
 				return TagJsonSkip;
 			}
-			auto (ok, s) = str_dup(jv);
+			auto (s, ok) = str_dup(jv);
 			if (!ok) {
 				tag_entry_free(&e);
 				tag_json_fields_free(&f);
@@ -496,7 +496,7 @@ static bool tag_db_load(const char[..] path) {
 		if (nline == 0) {
 			continue;
 		}
-		auto (lok, ls) = str_dup(tv[start .. start + nline]);
+		auto (ls, lok) = str_dup(tv[start .. start + nline]);
 		if (!lok) {
 			free(text);
 			tags_invalidate();
