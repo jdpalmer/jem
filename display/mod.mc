@@ -543,7 +543,7 @@ void paint_line_text(Window *win, int screen_row, int buf_line, SelState *sel) {
 				w = 8;
 			}
 		} else {
-			w = rune_display_width(r);
+			w = utf8_rune_width(r);
 			if (w <= 0) {
 				w = 1;
 			}

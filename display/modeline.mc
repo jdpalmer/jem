@@ -37,7 +37,7 @@ static void fit_buffer_name(const char[..] name, char[..] out) {
 		if (sz == 0) {
 			break;
 		}
-		w = rune_display_width(r);
+		w = utf8_rune_width(r);
 		if (w <= 0) {
 			w = 1;
 		}
@@ -64,7 +64,7 @@ static void fit_buffer_name(const char[..] name, char[..] out) {
 			if (sz == 0) {
 				break;
 			}
-			w = rune_display_width(r);
+			w = utf8_rune_width(r);
 			if (w <= 0) {
 				w = 1;
 			}

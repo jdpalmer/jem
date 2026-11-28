@@ -190,7 +190,7 @@ size_t (Line *line).display_col_at_offset(size_t offset) {
 		if (r == (uint32_t)'\t') {
 			col = col + (8 - (col % 8));
 		} else {
-			col = col + rune_display_width(r);
+			col = col + utf8_rune_width(r);
 		}
 		i = i + sz;
 	}
@@ -209,7 +209,7 @@ size_t (Line *line).offset_at_display_col(size_t goal) {
 		if (sz == 0) {
 			break;
 		}
-		size_t w = (r == (uint32_t)'\t') ? 8 - (col % 8) : (size_t)rune_display_width(r);
+		size_t w = (r == (uint32_t)'\t') ? 8 - (col % 8) : (size_t)utf8_rune_width(r);
 		if (w == 0) {
 			w = 1;
 		}
