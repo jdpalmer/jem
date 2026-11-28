@@ -1,5 +1,6 @@
 // Bounded JSON object parser for one Universal Ctags NDJSON record.
 import "str";
+import "utf8";
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -53,25 +54,12 @@ static void tag_json_ws(TagJsonCursor *c) {
 }
 
 static bool tag_json_utf8(char[..] *b, uint32_t cp) {
-	if (cp <= 0x7F) {
-		return str_append_byte(b, (char)cp);
+	char bytes[4] = {0};
+	size_t n = utf8_encode_rune(cp, ranged(bytes, 4));
+	if (n == 0) {
+		return false;
 	}
-	if (cp <= 0x7FF) {
-		return str_append_byte(b, (char)(0xC0 | (cp >> 6))) &&
-			str_append_byte(b, (char)(0x80 | (cp & 0x3F)));
-	}
-	if (cp <= 0xFFFF) {
-		return str_append_byte(b, (char)(0xE0 | (cp >> 12))) &&
-			str_append_byte(b, (char)(0x80 | ((cp >> 6) & 0x3F))) &&
-			str_append_byte(b, (char)(0x80 | (cp & 0x3F)));
-	}
-	if (cp <= 0x10FFFF) {
-		return str_append_byte(b, (char)(0xF0 | (cp >> 18))) &&
-			str_append_byte(b, (char)(0x80 | ((cp >> 12) & 0x3F))) &&
-			str_append_byte(b, (char)(0x80 | ((cp >> 6) & 0x3F))) &&
-			str_append_byte(b, (char)(0x80 | (cp & 0x3F)));
-	}
-	return false;
+	return str_append(b, ranged(bytes, n));
 }
 
 static int tag_json_hex(char ch) {
