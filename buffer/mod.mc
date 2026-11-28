@@ -1,6 +1,7 @@
-// buffer — document model, line storage, undo, UTF-8 helpers.
+// buffer — document model, line storage, undo.
 import "syntax";
 import "str";
+import "utf8";
 
 #include <stddef.h>
 #include <stdint.h>
@@ -112,95 +113,6 @@ UndoHistory buffer_undo;
 
 static char ScratchName[] = "*scratch*";
 
-// utf8_next_offset returns the next rune start after offset.
-size_t utf8_next_offset(const char[..] data, size_t offset) {
-	size_t size = 1;
-	if (offset >= len(data)) {
-		return offset;
-	}
-	char c = data[offset];
-	if (c < 0x80) {
-		size = 1;
-	} else if ((c & 0xE0) == 0xC0) {
-		size = 2;
-	} else if ((c & 0xF0) == 0xE0) {
-		size = 3;
-	} else if ((c & 0xF8) == 0xF0) {
-		size = 4;
-	}
-	if (offset + size > len(data)) {
-		return offset + 1;
-	}
-	return offset + size;
-}
-
-// utf8_prev_offset returns the start of the rune before offset.
-size_t utf8_prev_offset(const char[..] data, size_t offset) {
-	if (offset == 0 || len(data) == 0) {
-		return 0;
-	}
-	size_t i = offset - 1;
-	if (i >= len(data)) {
-		i = len(data) - 1;
-	}
-	while (i > 0 && (data[i] & 0xC0) == 0x80) {
-		i--;
-	}
-	return i;
-}
-
-// utf8_decode_rune reads one rune at offset; returns (rune, size).
-(uint32_t, size_t) utf8_decode_rune(const char[..] data, size_t offset) {
-	size_t n = len(data);
-	if (offset >= n) {
-		return (0, 0);
-	}
-	char c = data[offset];
-	if (c < 0x80) {
-		return (c, 1);
-	}
-	if ((c & 0xE0) == 0xC0 && offset + 1 < n) {
-		uint32_t r = (uint32_t)(c & 0x1F) << 6;
-		r |= (uint32_t)(data[offset + 1] & 0x3F);
-		return (r, 2);
-	}
-	if ((c & 0xF0) == 0xE0 && offset + 2 < n) {
-		uint32_t r = (uint32_t)(c & 0x0F) << 12;
-		r |= (uint32_t)(data[offset + 1] & 0x3F) << 6;
-		r |= (uint32_t)(data[offset + 2] & 0x3F);
-		return (r, 3);
-	}
-	if ((c & 0xF8) == 0xF0 && offset + 3 < n) {
-		uint32_t r = (uint32_t)(c & 0x07) << 18;
-		r |= (uint32_t)(data[offset + 1] & 0x3F) << 12;
-		r |= (uint32_t)(data[offset + 2] & 0x3F) << 6;
-		r |= (uint32_t)(data[offset + 3] & 0x3F);
-		return (r, 4);
-	}
-	return (c, 1);
-}
-
-// rune_display_width returns columns for r (ASCII/CJK heuristic).
-int rune_display_width(uint32_t r) {
-	if (r == 0 || r < 32 || (r >= 0x7F && r < 0xA0)) {
-		return 0;
-	}
-	if (r == (uint32_t)'\t') {
-		return 1;
-	}
-	if (r >= 0x1100 &&
-		((r <= 0x115F) || (r >= 0x2E80 && r <= 0xA4CF) ||
-			(r >= 0xAC00 && r <= 0xD7A3) ||
-			(r >= 0xF900 && r <= 0xFAFF) ||
-			(r >= 0xFE10 && r <= 0xFE6F) ||
-			(r >= 0xFF00 && r <= 0xFF60) ||
-			(r >= 0xFFE0 && r <= 0xFFE6) ||
-			(r >= 0x20000 && r <= 0x3FFFD))) {
-		return 2;
-	}
-	return 1;
-}
-
 // view returns a non-owning slice of line bytes.
 char[..] (Line *line).view() {
 	return line.data;
@@ -271,7 +183,7 @@ size_t (Line *line).display_col_at_offset(size_t offset) {
 		offset = len(v);
 	}
 	while (i < offset) {
-		auto (r, sz) = utf8_decode_rune(v, i);
+		auto (r, sz) = v.decode_rune(i);
 		if (sz == 0) {
 			break;
 		}
@@ -293,7 +205,7 @@ size_t (Line *line).offset_at_display_col(size_t goal) {
 		return 0;
 	}
 	while (i < len(v)) {
-		auto (r, sz) = utf8_decode_rune(v, i);
+		auto (r, sz) = v.decode_rune(i);
 		if (sz == 0) {
 			break;
 		}

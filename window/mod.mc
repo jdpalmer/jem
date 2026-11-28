@@ -1,6 +1,7 @@
 // window — viewports, cursor motion, splits.
 import "buffer";
 import "term";
+import "utf8";
 
 #include <stddef.h>
 #include <stdint.h>
@@ -304,7 +305,7 @@ void (Window *win).move_forward_char(int n) {
 	for (; i < n; i++) {
 		Line *line = win.buffer.line(win.cursor.line);
 		if (line != NULL && win.cursor.offset < line.byte_len()) {
-			win.cursor.offset = utf8_next_offset(line.view(), win.cursor.offset);
+			win.cursor.offset = line.view().next_offset(win.cursor.offset);
 		} else if (win.cursor.line < win.buffer.line_count_i()) {
 			win.cursor.line++;
 			win.cursor.offset = 0;
@@ -324,7 +325,7 @@ void (Window *win).move_backward_char(int n) {
 	for (; i < n; i++) {
 		Line *line = win.buffer.line(win.cursor.line);
 		if (line != NULL && win.cursor.offset > 0) {
-			win.cursor.offset = utf8_prev_offset(line.view(), win.cursor.offset);
+			win.cursor.offset = line.view().prev_offset(win.cursor.offset);
 		} else if (win.cursor.line > 1) {
 			win.cursor.line--;
 			line = win.buffer.line(win.cursor.line);
@@ -424,7 +425,7 @@ static Location backward_word_loc(Buffer *buf, Location loc) {
 		}
 	}
 	while (off > 0) {
-		size_t prev = utf8_prev_offset(v, off);
+		size_t prev = v.prev_offset(off);
 		char b = 0;
 		if (prev == off) {
 			off--;

@@ -9,6 +9,7 @@ import "markring";
 import "str";
 import "os";
 import "path";
+import "utf8";
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -514,7 +515,7 @@ void paint_line_text(Window *win, int screen_row, int buf_line, SelState *sel) {
 	}
 
 	while (i < line_len) {
-		auto (r, sz) = utf8_decode_rune(v, i);
+		auto (r, sz) = v.decode_rune(i);
 		int w = 0;
 		TextStyle st = def;
 		int c = 0;

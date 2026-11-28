@@ -27,7 +27,7 @@ synchronously for follow-ups—enqueue instead.
 | Package | Role |
 |---------|------|
 | `event` | Input events + ring |
-| `buffer` | Document, buffer list, undo history, UTF-8 offset helpers, display-column ↔ byte-offset on lines |
+| `buffer` | Document, buffer list, undo history, display-column ↔ byte-offset on lines (UTF-8 via std `utf8`) |
 | `window` | Window list, layout, match window, cursor point and goal column |
 | `killring` / `markring` / `minibuffer` / `register` | Kill ring, mark ring, minibuffer edit state, named registers |
 | `clipboard` | Native clipboard helpers + OSC 52 write fallback |

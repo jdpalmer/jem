@@ -32,7 +32,7 @@ static void fit_buffer_name(const char[..] name, char[..] out) {
 	int col = 0;
 	size_t at = 0;
 	while (at < n) {
-		auto (r, sz) = utf8_decode_rune(name, at);
+		auto (r, sz) = name.decode_rune(at);
 		int w = 0;
 		if (sz == 0) {
 			break;
@@ -59,7 +59,7 @@ static void fit_buffer_name(const char[..] name, char[..] out) {
 		col = 0;
 		at = 0;
 		while (at < n) {
-			auto (r, sz) = utf8_decode_rune(name, at);
+			auto (r, sz) = name.decode_rune(at);
 			int w = 0;
 			if (sz == 0) {
 				break;

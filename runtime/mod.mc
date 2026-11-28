@@ -18,6 +18,7 @@ import "os";
 import "fs";
 import "path";
 import "str";
+import "utf8";
 import "crash";
 
 #include <stdio.h>
@@ -860,15 +861,15 @@ bool cmd_transpose_chars(bool f, int n) {
 	char[..] v = line.view();
 	size_t offset = w.cursor.offset;
 	size_t right_start = offset;
-	size_t right_end = offset == len(v) ? offset : utf8_next_offset(v, right_start);
+	size_t right_end = offset == len(v) ? offset : v.next_offset(right_start);
 	if (offset == len(v)) {
-		right_start = utf8_prev_offset(v, right_end);
+		right_start = v.prev_offset(right_end);
 	}
 	if (right_start == right_end) {
 		return false;
 	}
 	size_t left_end = right_start;
-	size_t left_start = utf8_prev_offset(v, left_end);
+	size_t left_start = v.prev_offset(left_end);
 	if (left_start == left_end) {
 		return false;
 	}
@@ -1123,7 +1124,7 @@ bool cmd_delete_backward(bool f, int n) {
 		Location begin = end;
 		Line *line = w.buffer.line(end.line);
 		if (end.offset > 0 && line != NULL) {
-			begin.offset = utf8_prev_offset(line.view(), end.offset);
+			begin.offset = line.view().prev_offset(end.offset);
 		} else if (end.line > 1) {
 			Line *prev = w.buffer.line(end.line - 1);
 			begin.line = end.line - 1;
@@ -1154,7 +1155,7 @@ bool cmd_delete_forward(bool f, int n) {
 		Location end = begin;
 		Line *line = w.buffer.line(begin.line);
 		if (line != NULL && begin.offset < line.byte_len()) {
-			end.offset = utf8_next_offset(line.view(), begin.offset);
+			end.offset = line.view().next_offset(begin.offset);
 		} else if (begin.line < w.buffer.line_count_i()) {
 			end.line = begin.line + 1;
 			end.offset = 0;
