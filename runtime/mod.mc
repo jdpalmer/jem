@@ -506,24 +506,9 @@ bool cmd_insert_pending(bool f, int n) {
 	if (n < 1) {
 		n = 1;
 	}
-	int len = 1;
-	if (ch < 128) {
-		utf[0] = (char)ch;
-	} else if (ch < 0x800) {
-		utf[0] = (char)(0xC0 | (ch >> 6));
-		utf[1] = (char)(0x80 | (ch & 0x3F));
-		len = 2;
-	} else if (ch < 0x10000) {
-		utf[0] = (char)(0xE0 | (ch >> 12));
-		utf[1] = (char)(0x80 | ((ch >> 6) & 0x3F));
-		utf[2] = (char)(0x80 | (ch & 0x3F));
-		len = 3;
-	} else {
-		utf[0] = (char)(0xF0 | (ch >> 18));
-		utf[1] = (char)(0x80 | ((ch >> 12) & 0x3F));
-		utf[2] = (char)(0x80 | ((ch >> 6) & 0x3F));
-		utf[3] = (char)(0x80 | (ch & 0x3F));
-		len = 4;
+	int len = (int)utf8_encode_rune(ch, ranged(utf, 4));
+	if (len == 0) {
+		return true;
 	}
 	Location at = w.cursor;
 	buffer_undo.begin_command(w.buffer, at);

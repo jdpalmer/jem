@@ -1,5 +1,6 @@
 // minibuffer — prompt editing state for Ask* flows.
 import "str";
+import "utf8";
 
 #include <stddef.h>
 #include <stdint.h>
@@ -181,24 +182,9 @@ bool minibuffer_insert(uint32_t ch) {
 	if (ch < 32 || ch == 127) {
 		return false;
 	}
-	int n = 1;
-	if (ch < 128) {
-		utf[0] = (char)ch;
-	} else if (ch < 0x800) {
-		utf[0] = (char)(0xC0 | (ch >> 6));
-		utf[1] = (char)(0x80 | (ch & 0x3F));
-		n = 2;
-	} else if (ch < 0x10000) {
-		utf[0] = (char)(0xE0 | (ch >> 12));
-		utf[1] = (char)(0x80 | ((ch >> 6) & 0x3F));
-		utf[2] = (char)(0x80 | (ch & 0x3F));
-		n = 3;
-	} else {
-		utf[0] = (char)(0xF0 | (ch >> 18));
-		utf[1] = (char)(0x80 | ((ch >> 12) & 0x3F));
-		utf[2] = (char)(0x80 | ((ch >> 6) & 0x3F));
-		utf[3] = (char)(0x80 | (ch & 0x3F));
-		n = 4;
+	int n = (int)utf8_encode_rune(ch, ranged(utf, 4));
+	if (n == 0) {
+		return false;
 	}
 	if (g_mb.len + (size_t)n >= (size_t)MinibufCap) {
 		return false;
@@ -242,11 +228,7 @@ bool minibuffer_backspace() {
 	if (!g_mb.active || g_mb.cursor == 0) {
 		return false;
 	}
-	/* delete one UTF-8 trail */
-	size_t i = g_mb.cursor - 1;
-	while (i != 0 && (g_mb.text[i] & 0xC0) == 0x80) {
-		i--;
-	}
+	size_t i = ranged(g_mb.text, g_mb.len).prev_offset(g_mb.cursor);
 	memmove(g_mb.text + i, g_mb.text + g_mb.cursor, g_mb.len - g_mb.cursor);
 	g_mb.len = g_mb.len - (g_mb.cursor - i);
 	g_mb.cursor = i;

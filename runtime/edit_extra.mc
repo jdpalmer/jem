@@ -53,7 +53,6 @@ static bool replace_range_command(Window *w, Location begin, Location end, const
 static bool quote_insert_key(uint32_t k, int n) {
 	Window *w = window_current();
 	char utf[8] = {0};
-	int len = 0;
 	if (w == NULL || w.buffer == NULL || w.buffer.is_readonly) {
 		return false;
 	}
@@ -81,25 +80,11 @@ static bool quote_insert_key(uint32_t k, int n) {
 			k = base;
 		}
 	}
-	if (k < 128) {
-		utf[0] = (char)k;
-		len = 1;
-	} else if (k < 0x800) {
-		utf[0] = (char)(0xC0 | (k >> 6));
-		utf[1] = (char)(0x80 | (k & 0x3F));
-		len = 2;
-	} else if (k < 0x10000) {
-		utf[0] = (char)(0xE0 | (k >> 12));
-		utf[1] = (char)(0x80 | ((k >> 6) & 0x3F));
-		utf[2] = (char)(0x80 | (k & 0x3F));
-		len = 3;
-	} else if (k < 0x110000) {
-		utf[0] = (char)(0xF0 | (k >> 18));
-		utf[1] = (char)(0x80 | ((k >> 12) & 0x3F));
-		utf[2] = (char)(0x80 | ((k >> 6) & 0x3F));
-		utf[3] = (char)(0x80 | (k & 0x3F));
-		len = 4;
-	} else {
+	if (!utf8_valid_rune(k)) {
+		return false;
+	}
+	int len = (int)utf8_encode_rune(k, ranged(utf, 4));
+	if (len == 0) {
 		return false;
 	}
 	Location at = w.cursor;
