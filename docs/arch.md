@@ -64,9 +64,13 @@ Methods: `initialize` / `capabilities`, `command.list`, `command.run`,
 
 `command.run` modes:
 
-- **Args-first** — `params.args` (`path` / `text` / `line` / `yes`, …) runs the
-  non-interactive finish path (no minibuffer). Missing/unsupported args return
-  a structured error (`missing_arg:…`, `needs_confirm:overwrite`, …).
+- **Args-first** — `params.args` (`path` / `text` / `line` / `name` / `value` /
+  `yes`, …) runs the non-interactive finish path (no minibuffer). Covered
+  commands include find/read/write-file, save-buffer, grep/compile/spawn,
+  goto-line/tag, search-*, switch-to-buffer, kill-buffer, set-variable,
+  revert-buffer, delete-this-file. Missing/unsupported args return a structured
+  error (`missing_arg:…`, `needs_confirm:overwrite`, …). Confirmations use
+  `yes: true`.
 - **Default** — no args: run the command; if it pushes a prompt, cancel and
   error `needs_prompt` (bots must pass args).
 - **Interactive** — `params.interactive: true`: keep the prompt, complete

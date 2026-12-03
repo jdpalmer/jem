@@ -4,6 +4,7 @@ import "json";
 import "buffer";
 import "window";
 import "file";
+import "fs";
 import "job";
 import "tags";
 import "display";
@@ -88,6 +89,31 @@ static bool args_line(const JsonValue *args, int *out) {
 		*out = line;
 		return true;
 	}
+}
+
+static Buffer *args_find_buffer(const JsonValue *args) {
+	const char *bname = args_string(args, "name", "buffer");
+	if (bname == NULL || *bname == 0) {
+		return buffer_current();
+	}
+	{
+		Buffer *buf = buffer_find_by_name(ranged(bname, strlen(bname)));
+		if (buf == NULL) {
+			buf = buffer_find_by_label(ranged(bname, strlen(bname)));
+		}
+		return buf;
+	}
+}
+
+static bool args_require_yes(const JsonValue *args, const char **err) {
+	bool yes = false;
+	if (!args_bool(args, "yes", &yes) || !yes) {
+		if (err != NULL) {
+			*err = "missing_arg:yes";
+		}
+		return false;
+	}
+	return true;
 }
 
 /* Returns true if this command was handled via args (ok or error in *err). */
@@ -242,6 +268,166 @@ bool runtime_rpc_try_args(const char *name, const JsonValue *args, const char **
 		}
 		snprintf(buf, sizeof(buf), "%s", pat);
 		(void)cmd_run_prompted_search(strcmp(name, "search-forward") == 0, buf);
+		return true;
+	}
+	if (strcmp(name, "switch-to-buffer") == 0) {
+		const char *bname = args_string(args, "name", "buffer");
+		if (bname == NULL || *bname == 0) {
+			if (err != NULL) {
+				*err = "missing_arg:name";
+			}
+			return true;
+		}
+		{
+			Buffer *buf = buffer_find_by_name(ranged(bname, strlen(bname)));
+			if (buf == NULL) {
+				buf = buffer_find_by_label(ranged(bname, strlen(bname)));
+			}
+			if (buf == NULL) {
+				if (err != NULL) {
+					*err = "buffer not found";
+				}
+				return true;
+			}
+			window_switch_buffer(buf);
+			return true;
+		}
+	}
+	if (strcmp(name, "kill-buffer") == 0) {
+		Buffer *buf = args_find_buffer(args);
+		if (buf == NULL) {
+			if (err != NULL) {
+				*err = "buffer not found";
+			}
+			return true;
+		}
+		if (buf.is_scratch()) {
+			if (err != NULL) {
+				*err = "cannot kill *scratch*";
+			}
+			return true;
+		}
+		if (!args_require_yes(args, err)) {
+			return true;
+		}
+		if (!editor_kill_buffer(buf)) {
+			if (err != NULL) {
+				*err = "cannot kill buffer";
+			}
+			return true;
+		}
+		display_set_echo("[buffer killed]");
+		return true;
+	}
+	if (strcmp(name, "set-variable") == 0) {
+		const char *vname = args_string(args, "name", "variable");
+		const char *value = args_string(args, "value", "text");
+		char nbuf[128] = {0};
+		char vbuf[128] = {0};
+		if (vname == NULL || *vname == 0) {
+			if (err != NULL) {
+				*err = "missing_arg:name";
+			}
+			return true;
+		}
+		if (value == NULL) {
+			if (err != NULL) {
+				*err = "missing_arg:value";
+			}
+			return true;
+		}
+		snprintf(nbuf, sizeof(nbuf), "%s", vname);
+		snprintf(vbuf, sizeof(vbuf), "%s", value);
+		if (!cmd_set_variable_value_from_text(nbuf, vbuf)) {
+			if (err != NULL) {
+				*err = "set-variable failed";
+			}
+		}
+		return true;
+	}
+	if (strcmp(name, "save-buffer") == 0) {
+		Buffer *b = buffer_current();
+		bool yes = false;
+		bool have_yes = args_bool(args, "yes", &yes);
+		if (b == NULL) {
+			if (err != NULL) {
+				*err = "no buffer";
+			}
+			return true;
+		}
+		if (len(b.file_name) == 0) {
+			if (err != NULL) {
+				*err = "missing_arg:path";
+			}
+			return true;
+		}
+		if (file_needs_overwrite_confirm(b, "")) {
+			if (!have_yes || !yes) {
+				if (err != NULL) {
+					*err = "needs_confirm:overwrite";
+				}
+				return true;
+			}
+		}
+		if (!file_save(b, "")) {
+			if (err != NULL) {
+				*err = "write failed";
+			}
+			return true;
+		}
+		display_set_echo("Wrote file");
+		return true;
+	}
+	if (strcmp(name, "revert-buffer") == 0) {
+		Window *w = window_current();
+		int line = 1;
+		if (!args_require_yes(args, err)) {
+			return true;
+		}
+		if (w != NULL) {
+			line = w.cursor.line;
+		}
+		if (!file_reload_current(line)) {
+			if (err != NULL) {
+				*err = "revert failed";
+			}
+			return true;
+		}
+		display_set_echo("[Reverted]");
+		return true;
+	}
+	if (strcmp(name, "delete-this-file") == 0) {
+		Buffer *buf = buffer_current();
+		char path[4096] = {0};
+		if (!args_require_yes(args, err)) {
+			return true;
+		}
+		if (buf == NULL || len(buf.file_name) == 0) {
+			if (err != NULL) {
+				*err = "no file associated with buffer";
+			}
+			return true;
+		}
+		snprintf(path, sizeof(path), "%.*s", (int)len(buf.file_name), ptr(buf.file_name));
+		{
+			auto (info, ok) = fs_stat(ranged(path, strlen(path)));
+			if (!ok || info.kind != KindFile) {
+				if (err != NULL) {
+					*err = "no such file";
+				}
+				return true;
+			}
+		}
+		if (!fs_remove(ranged(path, strlen(path)))) {
+			if (err != NULL) {
+				*err = "delete failed";
+			}
+			return true;
+		}
+		if (!buf.is_scratch()) {
+			(void)editor_kill_buffer(buf);
+		}
+		display_set_echo("[deleted]");
 		return true;
 	}
 	if (err != NULL) {
