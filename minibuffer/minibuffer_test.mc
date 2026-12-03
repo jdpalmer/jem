@@ -15,7 +15,7 @@ static void check(bool value) {
 static void test_paste() {
 	minibuffer_begin("Prompt: ", 0);
 	check(minibuffer_insert_paste("alpha\r\nbeta"));
-	check(strcmp(minibuffer_text(), "alpha\n\nbeta") == 0);
+	check(strcmp(minibuffer_text(), "alpha\nbeta") == 0);
 	minibuffer_cancel();
 	check(!minibuffer_insert_paste("ignored"));
 }

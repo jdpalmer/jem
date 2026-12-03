@@ -560,7 +560,13 @@ void paint_line_text(Window *win, int screen_row, int buf_line, SelState *sel) {
 				paint_content_cell(screen_row, dcol + c, h_scroll, gutter, (uint32_t)' ', st);
 			}
 		} else {
-			paint_content_cell(screen_row, dcol, h_scroll, gutter, r, st);
+			/* Never put C0/C1 controls in cells — flushing CR/ESC to the TTY
+			 * moves the cursor / interprets sequences (gutter overrun). */
+			uint32_t paint_ch = r;
+			if (r < 32 || (r >= 0x7F && r < 0xA0)) {
+				paint_ch = (uint32_t)'?';
+			}
+			paint_content_cell(screen_row, dcol, h_scroll, gutter, paint_ch, st);
 			for (c = 1; c < w; c++) {
 				paint_content_cell(screen_row, dcol + c, h_scroll, gutter, 0, st);
 			}
@@ -620,6 +626,9 @@ static void screen_write_span(int row, int from, int to) {
 			continue;
 		}
 		ch = c.ch;
+		if (ch < 32 || (ch >= 0x7F && ch < 0xA0)) {
+			ch = (uint32_t)'?';
+		}
 		sz = (int)utf8_encode_rune(ch, ranged(tmp, 4));
 		if (sz == 0) {
 			continue;

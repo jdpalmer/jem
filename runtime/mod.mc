@@ -3402,8 +3402,41 @@ void runtime_after_buffer_edit(Buffer *buf, Location begin, Location end, Locati
 	mouse_after_buffer_edit(buf);
 }
 
+/* Bracketed paste often carries CRLF/CR; buffer lines only split on \n, so a
+ * literal CR ends up in the cell grid and the TTY treats it as carriage-return
+ * (cursor to col 0 → gutter overrun). Also drop NULs and other C0 controls. */
+static size_t paste_sanitize(char[..] data) {
+	size_t i = 0;
+	size_t j = 0;
+	size_t n = len(data);
+	for (; i < n; i++) {
+		char ch = data[i];
+		if (ch == '\r') {
+			data[j++] = '\n';
+			if (i + 1 < n && data[i + 1] == '\n') {
+				i++;
+			}
+			continue;
+		}
+		if (ch == '\0' || ch == 0x7F) {
+			continue;
+		}
+		if (ch < 32 && ch != '\t' && ch != '\n') {
+			continue;
+		}
+		data[j++] = ch;
+	}
+	return j;
+}
+
 static void term_event_on_paste(char[..] data) {
-	event_enqueue(event_paste(ptr(data), len(data)));
+	char *raw = ptr(data);
+	size_t n = paste_sanitize(data);
+	if (raw == NULL || n == 0) {
+		free(raw);
+		return;
+	}
+	event_enqueue(event_paste(raw, n));
 }
 
 static void term_event_on_resize() {

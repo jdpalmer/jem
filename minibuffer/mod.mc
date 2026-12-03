@@ -211,15 +211,28 @@ bool minibuffer_insert_paste(const char[..] text) {
 	}
 	memmove(g_mb.text + g_mb.cursor + insert_len,
 		g_mb.text + g_mb.cursor, g_mb.len - g_mb.cursor);
+	size_t written = 0;
 	for (; i < insert_len; i++) {
 		char ch = text[i];
 		if (ch == '\r') {
 			ch = '\n';
+			if (i + 1 < insert_len && text[i + 1] == '\n') {
+				i++;
+			}
+		} else if (ch == '\0') {
+			continue;
 		}
-		g_mb.text[g_mb.cursor + i] = ch;
+		g_mb.text[g_mb.cursor + written] = ch;
+		written++;
 	}
-	g_mb.cursor += insert_len;
-	g_mb.len += insert_len;
+	if (written < insert_len) {
+		/* Compact gap left for trailing bytes after skipped NULs / CRLF. */
+		memmove(g_mb.text + g_mb.cursor + written,
+			g_mb.text + g_mb.cursor + insert_len,
+			g_mb.len - g_mb.cursor);
+	}
+	g_mb.cursor += written;
+	g_mb.len += written;
 	g_mb.text[g_mb.len] = 0;
 	return true;
 }
