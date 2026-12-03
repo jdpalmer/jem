@@ -1,5 +1,6 @@
 // rpc — listen/discovery/JSON-RPC framing smoke (loopback TCP).
 import "rpc";
+import "event";
 import "net";
 import "fs";
 import "json";
@@ -236,6 +237,65 @@ static void test_rpc_session() {
 				fprintf(stderr, "rpc_test: list=%s\n", resp);
 				check(strstr(resp, "forward-char") != NULL, "list has command");
 				free(resp);
+			}
+		}
+		/* command.run enqueues EventCommand; simulate main-loop complete. */
+		{
+			const char *run =
+				"{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"command.run\","
+				"\"params\":{\"name\":\"forward-char\"}}";
+			check(write_frame(run), "write run");
+			os_sleep_ms(10);
+			rpc_poll();
+			rpc_poll();
+			{
+				Event e = {EventNone};
+				bool got = event_try_dequeue(&e);
+				check(got && e.kind == EventCommand, "run enqueued EventCommand");
+				check(strcmp(e.command_name, "forward-char") == 0, "run name");
+				check(e.rpc_id != 0, "run rpc_id");
+				if (got && e.rpc_id != 0) {
+					rpc_complete(e.rpc_id, true, NULL);
+				}
+				event_free(&e);
+			}
+			{
+				char *resp = read_frame();
+				check(resp != NULL, "run response");
+				if (resp != NULL) {
+					fprintf(stderr, "rpc_test: run=%s\n", resp);
+					check(strstr(resp, "\"ok\"") != NULL, "run ok result");
+					check(strstr(resp, "\"error\"") == NULL, "run not error");
+					free(resp);
+				}
+			}
+		}
+		{
+			const char *run =
+				"{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"command.run\","
+				"\"params\":{\"name\":\"find-file\"}}";
+			check(write_frame(run), "write run prompt");
+			os_sleep_ms(10);
+			rpc_poll();
+			rpc_poll();
+			{
+				Event e = {EventNone};
+				bool got = event_try_dequeue(&e);
+				check(got && e.kind == EventCommand, "prompt run enqueued");
+				if (got && e.rpc_id != 0) {
+					rpc_complete(e.rpc_id, false, "needs_prompt");
+				}
+				event_free(&e);
+			}
+			{
+				char *resp = read_frame();
+				check(resp != NULL, "prompt run response");
+				if (resp != NULL) {
+					fprintf(stderr, "rpc_test: needs_prompt=%s\n", resp);
+					check(strstr(resp, "needs_prompt") != NULL, "needs_prompt message");
+					check(strstr(resp, "\"error\"") != NULL, "needs_prompt is error");
+					free(resp);
+				}
 			}
 		}
 
