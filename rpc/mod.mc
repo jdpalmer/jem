@@ -23,6 +23,7 @@ import "str";
 enum {
 	RpcMaxConns = 8,
 	RpcMaxPending = 32,
+	RpcMaxPrompts = 8,
 	RpcReadCap = 64 * 1024,
 	RpcPathMax = 4096,
 	RpcTokenLen = 32,
@@ -50,6 +51,12 @@ struct RpcPending {
 	JsonValue *req;
 };
 
+struct RpcPrompt {
+	bool used;
+	uint64_t prompt_id;
+	int conn;
+};
+
 static Listener g_ln;
 static bool g_ln_open;
 static bool g_enabled;
@@ -61,7 +68,9 @@ static char g_discovery_path[RpcPathMax];
 static File g_files[RpcMaxConns];
 static RpcConn g_conns[RpcMaxConns];
 static RpcPending g_pending[RpcMaxPending];
+static RpcPrompt g_prompts[RpcMaxPrompts];
 static uint64_t g_next_rpc_id = 1;
+static uint64_t g_next_prompt_id = 1;
 static RpcHookFn g_hook;
 static pid_t g_pid;
 
@@ -96,6 +105,45 @@ static void rpc_clear_all_pending() {
 	for (; i < RpcMaxPending; i++) {
 		rpc_pending_clear(&g_pending[i]);
 	}
+}
+
+static void rpc_prompt_clear(RpcPrompt *p) {
+	if (p == NULL) {
+		return;
+	}
+	p.used = false;
+	p.prompt_id = 0;
+	p.conn = -1;
+}
+
+static void rpc_clear_all_prompts() {
+	int i = 0;
+	for (; i < RpcMaxPrompts; i++) {
+		rpc_prompt_clear(&g_prompts[i]);
+	}
+}
+
+static RpcPrompt *rpc_prompt_find(uint64_t id) {
+	int i = 0;
+	for (; i < RpcMaxPrompts; i++) {
+		if (g_prompts[i].used && g_prompts[i].prompt_id == id) {
+			return &g_prompts[i];
+		}
+	}
+	return NULL;
+}
+
+static RpcPrompt *rpc_prompt_alloc(uint64_t id, int conn) {
+	int i = 0;
+	for (; i < RpcMaxPrompts; i++) {
+		if (!g_prompts[i].used) {
+			g_prompts[i].used = true;
+			g_prompts[i].prompt_id = id;
+			g_prompts[i].conn = conn;
+			return &g_prompts[i];
+		}
+	}
+	return NULL;
 }
 
 static int rpc_conn_slot() {
@@ -522,6 +570,7 @@ const char *rpc_get_token() {
 void rpc_shutdown() {
 	int i = 0;
 	rpc_clear_all_pending();
+	rpc_clear_all_prompts();
 	for (; i < RpcMaxConns; i++) {
 		rpc_conn_reset_at(i);
 	}
@@ -539,6 +588,7 @@ bool rpc_init(const char[..] bind_addr, const char[..] instance, const char[..] 
 		rpc_shutdown();
 		g_pid = getpid();
 		g_next_rpc_id = 1;
+		g_next_prompt_id = 1;
 		g_hook = NULL;
 
 		if (len(instance) == 0) {
@@ -606,6 +656,7 @@ bool rpc_init(const char[..] bind_addr, const char[..] instance, const char[..] 
 		"capabilities",
 		"command.list",
 		"command.run",
+		"prompt.reply",
 		"buffer.list",
 		"buffer.current",
 		"buffer.get",
@@ -784,6 +835,85 @@ static void rpc_handle_request(int conn_idx, [[retains]] JsonValue *req) {
 			}
 		}
 
+		if (strcmp(method, "prompt.reply") == 0) {
+			const char *value = NULL;
+			bool has_yes = false;
+			bool yes = false;
+			bool cancelled = false;
+			double pid_d = 0;
+			if (!has_id) {
+				json_free(req);
+				return;
+			}
+			if (params == NULL || json_type(params) != JSON_OBJECT) {
+				rpc_reply_error(conn_idx, id, -32602, "Invalid params");
+				json_free(req);
+				return;
+			}
+			{
+				const JsonValue *idv = json_object_get(params, "id");
+				if (idv == NULL || !json_number_value(idv, &pid_d) || pid_d < 1) {
+					rpc_reply_error(conn_idx, id, -32602, "Invalid params");
+					json_free(req);
+					return;
+				}
+			}
+			{
+			uint64_t prompt_id = (uint64_t)pid_d;
+			RpcPrompt *sess = rpc_prompt_find(prompt_id);
+			if (sess == NULL || sess.conn != conn_idx) {
+				rpc_reply_error(conn_idx, id, -32000, "unknown prompt");
+				json_free(req);
+				return;
+			}
+			{
+				const JsonValue *cv = json_object_get(params, "cancelled");
+				if (cv != NULL && json_type(cv) == JSON_BOOL) {
+					(void)json_bool_value(cv, &cancelled);
+				}
+			}
+			{
+				const JsonValue *yv = json_object_get(params, "yes");
+				if (yv != NULL && json_type(yv) == JSON_BOOL) {
+					has_yes = true;
+					(void)json_bool_value(yv, &yes);
+				}
+			}
+			{
+				const JsonValue *vv = json_object_get(params, "value");
+				if (vv == NULL) {
+					vv = json_object_get(params, "text");
+				}
+				if (vv == NULL) {
+					vv = json_object_get(params, "path");
+				}
+				if (vv != NULL && json_type(vv) == JSON_STRING) {
+					value = json_string_value(vv);
+				}
+			}
+			{
+			uint64_t rid = g_next_rpc_id++;
+			if (rid == 0) {
+				rid = g_next_rpc_id++;
+			}
+			if (rpc_pending_alloc(rid, conn_idx, req) == NULL) {
+				rpc_reply_error(conn_idx, id, -32000, "too many pending requests");
+				json_free(req);
+				return;
+			}
+			if (!event_enqueue(event_prompt_reply(prompt_id, rid, value, has_yes, yes, cancelled))) {
+				RpcPending *pend = rpc_pending_find(rid);
+				rpc_reply_error(conn_idx, id, -32000, "event queue full");
+				if (pend != NULL) {
+					rpc_pending_clear(pend);
+				}
+				return;
+			}
+			}
+			return;
+			}
+		}
+
 		if (strcmp(method, "command.list") == 0 ||
 			strcmp(method, "buffer.list") == 0 ||
 			strcmp(method, "buffer.current") == 0 ||
@@ -815,6 +945,44 @@ static void rpc_handle_request(int conn_idx, [[retains]] JsonValue *req) {
 		}
 		json_free(req);
 		}
+	}
+}
+
+const JsonValue *rpc_pending_params(uint64_t rpc_id) {
+	RpcPending *pend = rpc_pending_find(rpc_id);
+	if (pend == NULL || pend.req == NULL) {
+		return NULL;
+	}
+	return json_object_get(pend.req, "params");
+}
+
+bool rpc_pending_interactive(uint64_t rpc_id) {
+	const JsonValue *params = rpc_pending_params(rpc_id);
+	bool interactive = false;
+	if (params == NULL || json_type(params) != JSON_OBJECT) {
+		return false;
+	}
+	{
+		const JsonValue *iv = json_object_get(params, "interactive");
+		if (iv == NULL || json_type(iv) != JSON_BOOL) {
+			return false;
+		}
+		(void)json_bool_value(iv, &interactive);
+		return interactive;
+	}
+}
+
+const JsonValue *rpc_pending_args(uint64_t rpc_id) {
+	const JsonValue *params = rpc_pending_params(rpc_id);
+	if (params == NULL || json_type(params) != JSON_OBJECT) {
+		return NULL;
+	}
+	{
+		const JsonValue *args = json_object_get(params, "args");
+		if (args == NULL || json_type(args) != JSON_OBJECT) {
+			return NULL;
+		}
+		return args;
 	}
 }
 
@@ -852,6 +1020,105 @@ void rpc_complete(uint64_t rpc_id, bool ok, const char *error_message) {
 		}
 	}
 	}
+}
+
+void rpc_complete_result(uint64_t rpc_id, [[retains]] JsonValue *result) {
+	if (rpc_id == 0) {
+		if (result != NULL) {
+			json_free(result);
+		}
+		return;
+	}
+	{
+		RpcPending *pend = rpc_pending_find(rpc_id);
+		if (pend == NULL) {
+			if (result != NULL) {
+				json_free(result);
+			}
+			return;
+		}
+		if (pend.conn < 0 || pend.conn >= RpcMaxConns || !g_conns[pend.conn].open) {
+			if (result != NULL) {
+				json_free(result);
+			}
+			rpc_pending_clear(pend);
+			return;
+		}
+		{
+			const JsonValue *id = pend.req != NULL ? json_object_get(pend.req, "id") : NULL;
+			rpc_reply_result(pend.conn, id, result);
+			rpc_pending_clear(pend);
+		}
+	}
+}
+
+uint64_t rpc_offer_prompt(uint64_t rpc_id, const char *kind, const char *message) {
+	if (rpc_id == 0) {
+		return 0;
+	}
+	{
+		RpcPending *pend = rpc_pending_find(rpc_id);
+		if (pend == NULL) {
+			return 0;
+		}
+		if (pend.conn < 0 || pend.conn >= RpcMaxConns || !g_conns[pend.conn].open) {
+			rpc_pending_clear(pend);
+			return 0;
+		}
+		{
+			uint64_t prompt_id = g_next_prompt_id++;
+			if (prompt_id == 0) {
+				prompt_id = g_next_prompt_id++;
+			}
+			if (rpc_prompt_alloc(prompt_id, pend.conn) == NULL) {
+				rpc_reply_error(pend.conn,
+					pend.req != NULL ? json_object_get(pend.req, "id") : NULL,
+					-32000, "too many prompts");
+				rpc_pending_clear(pend);
+				return 0;
+			}
+			{
+				JsonValue *result = json_new_object();
+				JsonValue *prompt = json_new_object();
+				if (result == NULL || prompt == NULL) {
+					if (result != NULL) {
+						json_free(result);
+					}
+					if (prompt != NULL) {
+						json_free(prompt);
+					}
+					rpc_prompt_clear(rpc_prompt_find(prompt_id));
+					rpc_reply_error(pend.conn,
+						pend.req != NULL ? json_object_get(pend.req, "id") : NULL,
+						-32603, "out of memory");
+					rpc_pending_clear(pend);
+					return 0;
+				}
+				json_object_set(prompt, "id", json_new_number(prompt_id));
+				json_object_set(prompt, "kind", json_new_string(kind != NULL ? kind : "string"));
+				json_object_set(prompt, "message", json_new_string(message != NULL ? message : ""));
+				json_object_set(result, "status", json_new_string("prompt"));
+				json_object_set(result, "prompt", prompt);
+				{
+					const JsonValue *id = pend.req != NULL ? json_object_get(pend.req, "id") : NULL;
+					rpc_reply_result(pend.conn, id, result);
+					rpc_pending_clear(pend);
+				}
+				return prompt_id;
+			}
+		}
+	}
+}
+
+void rpc_prompt_close(uint64_t prompt_id) {
+	RpcPrompt *p = rpc_prompt_find(prompt_id);
+	if (p != NULL) {
+		rpc_prompt_clear(p);
+	}
+}
+
+bool rpc_prompt_active(uint64_t prompt_id) {
+	return rpc_prompt_find(prompt_id) != NULL;
 }
 
 static void rpc_process_conn(int idx) {

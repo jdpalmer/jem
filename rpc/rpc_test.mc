@@ -6,6 +6,7 @@ import "fs";
 import "json";
 import "os";
 import "str";
+/* JsonValue used via rpc_pending_args */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -294,6 +295,103 @@ static void test_rpc_session() {
 					fprintf(stderr, "rpc_test: needs_prompt=%s\n", resp);
 					check(strstr(resp, "needs_prompt") != NULL, "needs_prompt message");
 					check(strstr(resp, "\"error\"") != NULL, "needs_prompt is error");
+					free(resp);
+				}
+			}
+		}
+		/* args-first: params retained on pending until complete. */
+		{
+			const char *run =
+				"{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"command.run\","
+				"\"params\":{\"name\":\"find-file\",\"args\":{\"path\":\"/tmp/x\"}}}";
+			check(write_frame(run), "write run args");
+			os_sleep_ms(10);
+			rpc_poll();
+			rpc_poll();
+			{
+				Event e = {EventNone};
+				bool got = event_try_dequeue(&e);
+				check(got && e.kind == EventCommand, "args run enqueued");
+				if (got && e.rpc_id != 0) {
+					const JsonValue *args = rpc_pending_args(e.rpc_id);
+					check(args != NULL, "args present on pending");
+					check(!rpc_pending_interactive(e.rpc_id), "args run not interactive");
+					rpc_complete(e.rpc_id, true, NULL);
+				}
+				event_free(&e);
+			}
+			{
+				char *resp = read_frame();
+				check(resp != NULL, "args run response");
+				if (resp != NULL) {
+					fprintf(stderr, "rpc_test: args_run=%s\n", resp);
+					check(strstr(resp, "\"ok\"") != NULL, "args run ok");
+					free(resp);
+				}
+			}
+		}
+		/* interactive: offer prompt, then prompt.reply event. */
+		{
+			const char *run =
+				"{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"command.run\","
+				"\"params\":{\"name\":\"find-file\",\"interactive\":true}}";
+			uint64_t prompt_id = 0;
+			check(write_frame(run), "write interactive run");
+			os_sleep_ms(10);
+			rpc_poll();
+			rpc_poll();
+			{
+				Event e = {EventNone};
+				bool got = event_try_dequeue(&e);
+				check(got && e.kind == EventCommand, "interactive run enqueued");
+				check(got && rpc_pending_interactive(e.rpc_id), "interactive flag");
+				if (got && e.rpc_id != 0) {
+					prompt_id = rpc_offer_prompt(e.rpc_id, "filename", "Find file: ");
+					check(prompt_id != 0, "offer prompt id");
+				}
+				event_free(&e);
+			}
+			{
+				char *resp = read_frame();
+				check(resp != NULL, "interactive run response");
+				if (resp != NULL) {
+					fprintf(stderr, "rpc_test: interactive=%s\n", resp);
+					check(strstr(resp, "\"status\":\"prompt\"") != NULL ||
+						strstr(resp, "\"status\": \"prompt\"") != NULL,
+						"interactive status prompt");
+					check(strstr(resp, "filename") != NULL, "interactive kind");
+					free(resp);
+				}
+			}
+			{
+				char req[256] = {0};
+				snprintf(req, sizeof(req),
+					"{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"prompt.reply\","
+					"\"params\":{\"id\":%lld,\"value\":\"/tmp/y\"}}",
+					(int64_t)prompt_id);
+				check(write_frame(req), "write prompt.reply");
+				os_sleep_ms(10);
+				rpc_poll();
+				rpc_poll();
+			}
+			{
+				Event e = {EventNone};
+				bool got = event_try_dequeue(&e);
+				check(got && e.kind == EventPromptReply, "prompt.reply enqueued");
+				check(got && e.prompt_id == prompt_id, "prompt.reply id");
+				check(got && strcmp(e.prompt_value, "/tmp/y") == 0, "prompt.reply value");
+				if (got && e.reply_rpc_id != 0) {
+					rpc_prompt_close(prompt_id);
+					rpc_complete(e.reply_rpc_id, true, NULL);
+				}
+				event_free(&e);
+			}
+			{
+				char *resp = read_frame();
+				check(resp != NULL, "prompt.reply response");
+				if (resp != NULL) {
+					fprintf(stderr, "rpc_test: prompt.reply=%s\n", resp);
+					check(strstr(resp, "\"ok\"") != NULL, "prompt.reply ok");
 					free(resp);
 				}
 			}

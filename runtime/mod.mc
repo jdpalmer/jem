@@ -15,6 +15,7 @@ import "mode";
 import "job";
 import "tags";
 import "rpc";
+import "json";
 import "os";
 import "fs";
 import "path";
@@ -98,6 +99,7 @@ struct PromptListener {
 	bool universal_f;
 	char ask_buf[512];
 	int ask_phase; /* replace: 0=needle 1=replacement 2=confirm */
+	uint64_t rpc_prompt_id; /* remote interactive prompt; 0 = local only */
 };
 
 enum {
@@ -1426,7 +1428,7 @@ bool cmd_undo(bool f, int n) {
 	return true;
 }
 
-static bool finish_ask_filename(int phase, const char *text_copy) {
+bool runtime_finish_ask_filename(int phase, const char *text_copy) {
 	Window *w = window_current();
 	if (text_copy == NULL) {
 		text_copy = "";
@@ -1576,7 +1578,7 @@ bool cmd_read_file(bool f, int n) {
 	return true;
 }
 
-static bool goto_line_number(int target) {
+bool runtime_goto_line_number(int target) {
 	Window *w = window_current();
 	if (w == NULL || w.buffer == NULL) {
 		return false;
@@ -1594,7 +1596,7 @@ static bool goto_line_number(int target) {
 	return true;
 }
 
-static bool parse_positive_line(char *s, int *out) {
+static bool parse_positive_line(const char *s, int *out) {
 	int n = 0;
 	size_t i = 0;
 	if (s == NULL || *s == 0 || out == NULL) {
@@ -1621,7 +1623,7 @@ bool cmd_goto_line(bool f, int n) {
 			display_set_echo("Line number out of range");
 			return false;
 		}
-		return goto_line_number(n);
+		return runtime_goto_line_number(n);
 	}
 	push_listener(ListenerAskString);
 	{
@@ -2366,6 +2368,293 @@ static bool execute(CommandFn fn, bool f, int n) {
 	return g_app.running;
 }
 
+bool runtime_apply_yesno(int phase, bool yes, const char *ask_buf) {
+	char linebuf[512] = {0};
+	if (ask_buf != NULL) {
+		snprintf(linebuf, sizeof(linebuf), "%s", ask_buf);
+	}
+	if (yes) {
+		if (phase == (int)AskYesQuit) {
+			g_app.running = false;
+			return true;
+		}
+		if (phase == (int)AskYesRevert || phase == (int)AskYesDiskRevert) {
+			int line = 1;
+			(void)parse_positive_line(linebuf, &line);
+			if (!file_reload_current(line)) {
+				display_set_echo("[revert failed]");
+			} else {
+				display_set_echo("[Reverted]");
+			}
+			return true;
+		}
+		if (phase == (int)AskYesKillBuffer) {
+			misc_kill_pending_yes();
+			return true;
+		}
+		if (phase == (int)AskYesDeleteFile) {
+			misc_delete_file_yes();
+			return true;
+		}
+		if (phase == (int)AskYesOverwrite) {
+			Buffer *b = buffer_current();
+			const char[..] path = ranged(linebuf, strlen(linebuf));
+			if (b != NULL && file_save(b, path)) {
+				display_set_echo("Wrote file");
+			} else {
+				display_set_echo("Write failed");
+				term_beep();
+			}
+			return true;
+		}
+		return true;
+	}
+	if (phase == (int)AskYesRevert) {
+		display_set_echo("[not reverted]");
+	} else if (phase == (int)AskYesDiskRevert) {
+		display_set_echo("[keeping edited buffer]");
+	} else if (phase == (int)AskYesOverwrite) {
+		display_set_echo("[not overwritten]");
+	} else if (phase == (int)AskYesKillBuffer) {
+		misc_kill_pending_no();
+	} else if (phase == (int)AskYesDeleteFile) {
+		misc_delete_file_no();
+	} else {
+		display_set_echo("");
+	}
+	return true;
+}
+
+bool runtime_finish_ask_string(int phase, const char *text_in, const char *ask_in) {
+	char text_copy[1024] = {0};
+	char ask_copy[512] = {0};
+	if (text_in != NULL) {
+		snprintf(text_copy, sizeof(text_copy), "%s", text_in);
+	}
+	if (ask_in != NULL) {
+		snprintf(ask_copy, sizeof(ask_copy), "%s", ask_in);
+	}
+	if (phase == (int)AskFindFile || phase == (int)AskWriteFile ||
+		phase == (int)AskReadFile) {
+		return runtime_finish_ask_filename(phase, text_copy);
+	}
+	if (phase == (int)AskGrep) {
+		if (text_copy[0] == 0) {
+			display_set_echo("Empty pattern");
+			return true;
+		}
+		job_start_grep(text_copy);
+		return true;
+	}
+	if (phase == (int)AskCompile) {
+		if (text_copy[0] == 0) {
+			display_set_echo("Empty command");
+			return true;
+		}
+		job_start_compile(text_copy);
+		return true;
+	}
+	if (phase == (int)AskGotoTag) {
+		if (text_copy[0] == 0) {
+			display_set_echo("Empty tag name");
+			return true;
+		}
+		tags_goto_name(ranged(text_copy, strlen(text_copy)));
+		if (tags_picker_active()) {
+			push_listener(ListenerTagPicker);
+		}
+		return true;
+	}
+	if (phase == (int)AskGotoLine) {
+		int line = 0;
+		if (!parse_positive_line(text_copy, &line)) {
+			display_set_echo("Invalid line number");
+			return true;
+		}
+		runtime_goto_line_number(line);
+		return true;
+	}
+	if (phase == (int)AskSetVariableValue) {
+		(void)cmd_set_variable_value_from_text(ask_copy, text_copy);
+		return true;
+	}
+	if (phase == (int)AskSearchForward) {
+		return cmd_run_prompted_search(true, text_copy);
+	}
+	if (phase == (int)AskSearchBackward) {
+		return cmd_run_prompted_search(false, text_copy);
+	}
+	if (phase == (int)AskSpawn) {
+		return cmd_spawn_run_prompted(text_copy);
+	}
+	if (phase == (int)AskCopyRegister) {
+		Window *rw = window_current();
+		size_t tlen = 0;
+		char msg[64] = {0};
+		if (rw == NULL || rw.mark.line == 0) {
+			display_set_echo("No mark set");
+			return true;
+		}
+		{
+			char name = text_copy[0];
+			if (name == 0) {
+				display_set_echo("[register name required]");
+				return true;
+			}
+			pool p {
+				char[..] tv = {0};
+				char *text = region_text(rw, rw.mark, rw.cursor, &tlen);
+				if (text == NULL && tlen > 0) {
+					display_set_echo("[out of memory]");
+					return true;
+				}
+				if (text != NULL) {
+					if (!p.copy(&tv, ranged(text, tlen))) {
+						free(text);
+						display_set_echo("[out of memory]");
+						return true;
+					}
+					free(text);
+				}
+				if (!register_set(name, tv)) {
+					display_set_echo("[invalid register]");
+					return true;
+				}
+				rw.mark.line = 0;
+				rw.mark.offset = 0;
+				rw.should_redraw = true;
+				snprintf(msg, sizeof(msg), "Register '%c' copied.", name);
+				display_set_echo(msg);
+				return true;
+			}
+		}
+	}
+	if (phase == (int)AskInsertRegister) {
+		Window *rw = window_current();
+		char msg[64] = {0};
+		char name = text_copy[0];
+		if (name == 0) {
+			display_set_echo("[register name required]");
+			return true;
+		}
+		{
+			char[..] data = register_get(name);
+			if (len(data) == 0) {
+				snprintf(msg, sizeof(msg), "[register '%c' not found]", name);
+				display_set_echo(msg);
+				return true;
+			}
+			if (rw == NULL) {
+				return true;
+			}
+			{
+				Location at = rw.cursor;
+				buffer_undo.begin_command(rw.buffer, at);
+				if (!rw.set_text(at, at, ptr(data), len(data))) {
+					buffer_undo.end_command();
+					display_set_echo("[insert failed]");
+					return true;
+				}
+				buffer_undo.record_edit(UndoInsert, at.line, at.offset, ptr(data), len(data));
+				buffer_undo.end_command();
+				snprintf(msg, sizeof(msg), "Register '%c' inserted.", name);
+				display_set_echo(msg);
+				return true;
+			}
+		}
+	}
+	return true;
+}
+
+static const char *runtime_prompt_kind(PromptListener *L) {
+	if (L == NULL) {
+		return "string";
+	}
+	if (L.kind == ListenerAskFilename) {
+		return "filename";
+	}
+	if (L.kind == ListenerAskYesNo) {
+		return "yesno";
+	}
+	if (L.kind == ListenerAskChoose) {
+		return "choose";
+	}
+	if (L.kind == ListenerUseBuffer || L.kind == ListenerKillBuffer ||
+		L.kind == ListenerDescribeCommand || L.kind == ListenerVarFuzzy ||
+		L.kind == ListenerTagPicker || L.kind == ListenerMx) {
+		return "fuzzy";
+	}
+	return "string";
+}
+
+static void runtime_prompt_message(PromptListener *L, char *dst, size_t cap) {
+	if (dst == NULL || cap == 0) {
+		return;
+	}
+	snprintf(dst, cap, "%s", "");
+	if (L == NULL) {
+		return;
+	}
+	if (L.kind == ListenerAskFilename) {
+		if (L.ask_phase == (int)AskFindFile) {
+			snprintf(dst, cap, "Find file: ");
+		} else if (L.ask_phase == (int)AskWriteFile) {
+			snprintf(dst, cap, "Write file: ");
+		} else if (L.ask_phase == (int)AskReadFile) {
+			snprintf(dst, cap, "Read file: ");
+		} else {
+			snprintf(dst, cap, "File: ");
+		}
+		return;
+	}
+	if (L.kind == ListenerAskYesNo) {
+		snprintf(dst, cap, "Confirm (y/n)");
+		return;
+	}
+	if (L.ask_phase == (int)AskGrep) {
+		snprintf(dst, cap, "grep: ");
+	} else if (L.ask_phase == (int)AskCompile) {
+		snprintf(dst, cap, "compile: ");
+	} else if (L.ask_phase == (int)AskGotoLine) {
+		snprintf(dst, cap, "Goto line: ");
+	} else if (L.ask_phase == (int)AskGotoTag) {
+		snprintf(dst, cap, "Goto tag: ");
+	} else if (L.ask_phase == (int)AskSpawn) {
+		snprintf(dst, cap, "spawn: ");
+	} else if (L.ask_phase == (int)AskSearchForward) {
+		snprintf(dst, cap, "search: ");
+	} else if (L.ask_phase == (int)AskSearchBackward) {
+		snprintf(dst, cap, "search backward: ");
+	} else {
+		snprintf(dst, cap, "Input: ");
+	}
+}
+
+static void runtime_close_prompt_ui(PromptListener *L) {
+	if (L == NULL) {
+		return;
+	}
+	if (L.kind == ListenerAskFilename) {
+		fuzzy_filename_close();
+		return;
+	}
+	if (L.kind == ListenerUseBuffer || L.kind == ListenerKillBuffer) {
+		fuzzy_buffer_close();
+		return;
+	}
+	if (L.kind == ListenerDescribeCommand || L.kind == ListenerVarFuzzy ||
+		L.kind == ListenerMx) {
+		fuzzy_command_close();
+		return;
+	}
+	if (L.kind == ListenerAskString || L.kind == ListenerAskYesNo ||
+		L.kind == ListenerReplace) {
+		if (minibuffer_active()) {
+			minibuffer_cancel();
+		}
+	}
+}
+
 static bool handle_listener_key(uint32_t key) {
 	PromptListener *L = top_listener();
 	if (L == NULL) {
@@ -2581,7 +2870,7 @@ static bool handle_listener_key(uint32_t key) {
 			}
 			fuzzy_filename_close();
 			pop_listener();
-			return finish_ask_filename(phase, text_copy);
+			return runtime_finish_ask_filename(phase, text_copy);
 		}
 		fuzzy_filename_close();
 		pop_listener();
@@ -2638,73 +2927,17 @@ static bool handle_listener_key(uint32_t key) {
 		}
 		if (L.kind == ListenerAskYesNo) {
 			int phase = L.ask_phase;
-			char linebuf[32] = {0};
+			char linebuf[512] = {0};
 			snprintf(linebuf, sizeof(linebuf), "%s", L.ask_buf);
 			if (key == 'y' || key == 'Y') {
 				minibuffer_cancel();
 				pop_listener();
-				if (phase == (int)AskYesQuit) {
-					g_app.running = false;
-					return true;
-				}
-				if (phase == (int)AskYesRevert) {
-					int line = 1;
-					(void)parse_positive_line(linebuf, &line);
-					if (!file_reload_current(line)) {
-						display_set_echo("[revert failed]");
-					} else {
-						display_set_echo("[Reverted]");
-					}
-					return true;
-				}
-				if (phase == (int)AskYesKillBuffer) {
-					misc_kill_pending_yes();
-					return true;
-				}
-				if (phase == (int)AskYesDeleteFile) {
-					misc_delete_file_yes();
-					return true;
-				}
-				if (phase == (int)AskYesDiskRevert) {
-					int line = 1;
-					(void)parse_positive_line(linebuf, &line);
-					if (!file_reload_current(line)) {
-						display_set_echo("[revert failed]");
-					} else {
-						display_set_echo("[Reverted]");
-					}
-					return true;
-				}
-				if (phase == (int)AskYesOverwrite) {
-					Buffer *b = buffer_current();
-					const char[..] path = ranged(linebuf, strlen(linebuf));
-					if (b != NULL && file_save(b, path)) {
-						display_set_echo("Wrote file");
-					} else {
-						display_set_echo("Write failed");
-						term_beep();
-					}
-					return true;
-				}
-				return true;
+				return runtime_apply_yesno(phase, true, linebuf);
 			}
 			if (key == 'n' || key == 'N') {
 				minibuffer_cancel();
 				pop_listener();
-				if (phase == (int)AskYesRevert) {
-					display_set_echo("[not reverted]");
-				} else if (phase == (int)AskYesDiskRevert) {
-					display_set_echo("[keeping edited buffer]");
-				} else if (phase == (int)AskYesOverwrite) {
-					display_set_echo("[not overwritten]");
-				} else if (phase == (int)AskYesKillBuffer) {
-					misc_kill_pending_no();
-				} else if (phase == (int)AskYesDeleteFile) {
-					misc_delete_file_no();
-				} else {
-					display_set_echo("");
-				}
-				return true;
+				return runtime_apply_yesno(phase, false, linebuf);
 			}
 			return true;
 		}
@@ -2725,130 +2958,7 @@ static bool handle_listener_key(uint32_t key) {
 			minibuffer_cancel();
 			pop_listener();
 			if (kind == ListenerAskString) {
-				if (phase == (int)AskFindFile || phase == (int)AskWriteFile ||
-					phase == (int)AskReadFile) {
-					return finish_ask_filename(phase, text_copy);
-				}
-				if (phase == (int)AskGrep) {
-					if (text_copy[0] == 0) {
-						display_set_echo("Empty pattern");
-						return true;
-					}
-					job_start_grep(text_copy);
-					return true;
-				}
-				if (phase == (int)AskCompile) {
-					if (text_copy[0] == 0) {
-						display_set_echo("Empty command");
-						return true;
-					}
-					job_start_compile(text_copy);
-					return true;
-				}
-				if (phase == (int)AskGotoTag) {
-					if (text_copy[0] == 0) {
-						display_set_echo("Empty tag name");
-						return true;
-					}
-					tags_goto_name(ranged(text_copy, strlen(text_copy)));
-					if (tags_picker_active()) {
-						push_listener(ListenerTagPicker);
-					}
-					return true;
-				}
-				if (phase == (int)AskGotoLine) {
-					int line = 0;
-					if (!parse_positive_line(text_copy, &line)) {
-						display_set_echo("Invalid line number");
-						return true;
-					}
-					goto_line_number(line);
-					return true;
-				}
-				if (phase == (int)AskSetVariableValue) {
-					(void)cmd_set_variable_value_from_text(ask_copy, text_copy);
-					return true;
-				}
-				if (phase == (int)AskSearchForward) {
-					return cmd_run_prompted_search(true, text_copy);
-				}
-				if (phase == (int)AskSearchBackward) {
-					return cmd_run_prompted_search(false, text_copy);
-				}
-				if (phase == (int)AskSpawn) {
-					return cmd_spawn_run_prompted(text_copy);
-				}
-				if (phase == (int)AskCopyRegister) {
-					Window *rw = window_current();
-					size_t tlen = 0;
-					char msg[64] = {0};
-					if (rw == NULL || rw.mark.line == 0) {
-						display_set_echo("No mark set");
-						return true;
-					}
-					char name = text_copy[0];
-					if (name == 0) {
-						display_set_echo("[register name required]");
-						return true;
-					}
-					pool p {
-						char[..] tv = {0};
-						char *text = region_text(rw, rw.mark, rw.cursor, &tlen);
-						if (text == NULL && tlen > 0) {
-							display_set_echo("[out of memory]");
-							return true;
-						}
-						if (text != NULL) {
-							if (!p.copy(&tv, ranged(text, tlen))) {
-								free(text);
-								display_set_echo("[out of memory]");
-								return true;
-							}
-							free(text);
-						}
-						if (!register_set(name, tv)) {
-							display_set_echo("[invalid register]");
-							return true;
-						}
-						rw.mark.line = 0;
-						rw.mark.offset = 0;
-						rw.should_redraw = true;
-						snprintf(msg, sizeof(msg), "Register '%c' copied.", name);
-						display_set_echo(msg);
-						return true;
-					}
-				}
-				if (phase == (int)AskInsertRegister) {
-					Window *rw = window_current();
-					char msg[64] = {0};
-					char name = text_copy[0];
-					if (name == 0) {
-						display_set_echo("[register name required]");
-						return true;
-					}
-					char[..] data = register_get(name);
-					if (len(data) == 0) {
-						snprintf(msg, sizeof(msg), "[register '%c' not found]", name);
-						display_set_echo(msg);
-						return true;
-					}
-					if (rw == NULL) {
-						return true;
-					}
-					Location at = rw.cursor;
-					buffer_undo.begin_command(rw.buffer, at);
-					if (!rw.set_text(at, at, ptr(data), len(data))) {
-						buffer_undo.end_command();
-						display_set_echo("[insert failed]");
-						return true;
-					}
-					buffer_undo.record_edit(UndoInsert, at.line, at.offset, ptr(data), len(data));
-					buffer_undo.end_command();
-					snprintf(msg, sizeof(msg), "Register '%c' inserted.", name);
-					display_set_echo(msg);
-					return true;
-				}
-				return true;
+				return runtime_finish_ask_string(phase, text_copy, ask_copy);
 			}
 			if (kind == ListenerReplace) {
 				if (phase == 0) {
@@ -3117,21 +3227,134 @@ static bool handle_event(Event *e) {
 			}
 			return true;
 		}
+		if (e.rpc_id != 0) {
+			const JsonValue *args = rpc_pending_args(e.rpc_id);
+			if (args != NULL) {
+				const char *aerr = NULL;
+				(void)runtime_rpc_try_args(e.command_name, args, &aerr);
+				if (aerr != NULL) {
+					rpc_complete(e.rpc_id, false, aerr);
+				} else {
+					rpc_complete(e.rpc_id, true, NULL);
+				}
+				return true;
+			}
+		}
 		ok = execute(fn, e.command_f, e.command_n < 1 ? 1 : e.command_n);
 		if (e.rpc_id != 0) {
 			if (g_app.listener_top > top) {
-				while (g_app.listener_top > top) {
-					if (minibuffer_active()) {
-						minibuffer_cancel();
+				if (rpc_pending_interactive(e.rpc_id)) {
+					PromptListener *L = top_listener();
+					char msg[128] = {0};
+					uint64_t prompt_id = 0;
+					runtime_prompt_message(L, msg, sizeof(msg));
+					prompt_id = rpc_offer_prompt(e.rpc_id, runtime_prompt_kind(L), msg);
+					if (prompt_id != 0 && L != NULL) {
+						L.rpc_prompt_id = prompt_id;
+					} else if (prompt_id == 0) {
+						while (g_app.listener_top > top) {
+							runtime_close_prompt_ui(top_listener());
+							pop_listener();
+						}
 					}
-					pop_listener();
+				} else {
+					while (g_app.listener_top > top) {
+						runtime_close_prompt_ui(top_listener());
+						pop_listener();
+					}
+					rpc_complete(e.rpc_id, false, "needs_prompt");
 				}
-				rpc_complete(e.rpc_id, false, "needs_prompt");
 			} else if (!ok) {
 				rpc_complete(e.rpc_id, false, "command failed");
 			} else {
 				rpc_complete(e.rpc_id, true, NULL);
 			}
+		}
+		return true;
+	}
+	case EventPromptReply: {
+		PromptListener *L = top_listener();
+		int below = g_app.listener_top - 1;
+		uint64_t old_prompt = e.prompt_id;
+		if (L == NULL || L.rpc_prompt_id != e.prompt_id) {
+			rpc_prompt_close(e.prompt_id);
+			if (e.reply_rpc_id != 0) {
+				rpc_complete(e.reply_rpc_id, false, "unknown prompt");
+			}
+			return true;
+		}
+		if (e.prompt_cancelled) {
+			runtime_close_prompt_ui(L);
+			pop_listener();
+			rpc_prompt_close(old_prompt);
+			if (e.reply_rpc_id != 0) {
+				rpc_complete(e.reply_rpc_id, false, "cancelled");
+			}
+			return true;
+		}
+		if (L.kind == ListenerAskYesNo) {
+			int phase = L.ask_phase;
+			char ask_copy[512] = {0};
+			bool yes = false;
+			if (e.prompt_has_yes) {
+				yes = e.prompt_yes;
+			}
+			if (!e.prompt_has_yes) {
+				if (e.reply_rpc_id != 0) {
+					rpc_complete(e.reply_rpc_id, false, "missing_arg:yes");
+				}
+				return true;
+			}
+			snprintf(ask_copy, sizeof(ask_copy), "%s", L.ask_buf);
+			runtime_close_prompt_ui(L);
+			pop_listener();
+			rpc_prompt_close(old_prompt);
+			(void)runtime_apply_yesno(phase, yes, ask_copy);
+		} else if (L.kind == ListenerAskFilename) {
+			int phase = L.ask_phase;
+			runtime_close_prompt_ui(L);
+			pop_listener();
+			rpc_prompt_close(old_prompt);
+			(void)runtime_finish_ask_filename(phase, e.prompt_value);
+		} else if (L.kind == ListenerAskString) {
+			int phase = L.ask_phase;
+			char ask_copy[512] = {0};
+			snprintf(ask_copy, sizeof(ask_copy), "%s", L.ask_buf);
+			runtime_close_prompt_ui(L);
+			pop_listener();
+			rpc_prompt_close(old_prompt);
+			(void)runtime_finish_ask_string(phase, e.prompt_value, ask_copy);
+		} else {
+			runtime_close_prompt_ui(L);
+			pop_listener();
+			rpc_prompt_close(old_prompt);
+			if (e.reply_rpc_id != 0) {
+				rpc_complete(e.reply_rpc_id, false, "prompt kind not supported");
+			}
+			return true;
+		}
+		if (g_app.listener_top > below) {
+			/* Nested confirm/prompt opened by finish helper. */
+			PromptListener *N = top_listener();
+			char msg[128] = {0};
+			uint64_t prompt_id = 0;
+			runtime_prompt_message(N, msg, sizeof(msg));
+			if (e.reply_rpc_id != 0) {
+				prompt_id = rpc_offer_prompt(e.reply_rpc_id, runtime_prompt_kind(N), msg);
+				if (prompt_id != 0) {
+					N.rpc_prompt_id = prompt_id;
+				} else {
+					runtime_close_prompt_ui(N);
+					pop_listener();
+				}
+			} else {
+				runtime_close_prompt_ui(N);
+				pop_listener();
+			}
+			return true;
+		}
+		if (e.reply_rpc_id != 0) {
+			rpc_complete(e.reply_rpc_id, true, NULL);
 		}
 		return true;
 	}

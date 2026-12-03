@@ -16,7 +16,8 @@ enum EventKind {
 	EventQuit = 3,
 	EventPaste = 4,
 	EventMouse = 5,
-	EventCommand = 6
+	EventCommand = 6,
+	EventPromptReply = 7
 };
 
 struct Event {
@@ -31,6 +32,13 @@ struct Event {
 	bool command_f;
 	int command_n;
 	uint64_t rpc_id; /* 0 = not from control-plane RPC */
+	/* EventPromptReply */
+	uint64_t prompt_id;
+	uint64_t reply_rpc_id;
+	char prompt_value[1024];
+	bool prompt_has_yes;
+	bool prompt_yes;
+	bool prompt_cancelled;
 };
 
 static Event g_queue[256];
@@ -145,6 +153,22 @@ Event event_command(const char *name, bool f, int n, uint64_t rpc_id) {
 	e.rpc_id = rpc_id;
 	if (name != NULL) {
 		snprintf(e.command_name, sizeof(e.command_name), "%s", name);
+	}
+	return e;
+}
+
+// event_prompt_reply builds a remote prompt answer for the main loop.
+Event event_prompt_reply(uint64_t prompt_id, uint64_t reply_rpc_id, const char *value,
+	bool has_yes, bool yes, bool cancelled) {
+	Event e = {EventNone};
+	e.kind = EventPromptReply;
+	e.prompt_id = prompt_id;
+	e.reply_rpc_id = reply_rpc_id;
+	e.prompt_has_yes = has_yes;
+	e.prompt_yes = yes;
+	e.prompt_cancelled = cancelled;
+	if (value != NULL) {
+		snprintf(e.prompt_value, sizeof(e.prompt_value), "%s", value);
 	}
 	return e;
 }

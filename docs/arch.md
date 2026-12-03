@@ -59,10 +59,23 @@ address. Env / flags: `JEM_RPC` / `JEM_SOCKET` / `--rpc` / `--socket`,
 `JEM_INSTANCE`, `JEM_TOKEN`. Default bind is loopback; token from discovery
 or env.
 
-v1 methods: `initialize` / `capabilities`, `command.list`, `command.run`,
-`buffer.list` / `buffer.current` / `buffer.get`. Prompt reply + push
-notifications are later. `rpc_init` clears hooks — call `rpc_set_hook` after
-init (runtime does this after successful `rpc_init`).
+Methods: `initialize` / `capabilities`, `command.list`, `command.run`,
+`prompt.reply`, `buffer.list` / `buffer.current` / `buffer.get`.
+
+`command.run` modes:
+
+- **Args-first** — `params.args` (`path` / `text` / `line` / `yes`, …) runs the
+  non-interactive finish path (no minibuffer). Missing/unsupported args return
+  a structured error (`missing_arg:…`, `needs_confirm:overwrite`, …).
+- **Default** — no args: run the command; if it pushes a prompt, cancel and
+  error `needs_prompt` (bots must pass args).
+- **Interactive** — `params.interactive: true`: keep the prompt, complete
+  `command.run` with `{status:"prompt", prompt:{id,kind,message}}`, then
+  answer via `prompt.reply` (`value` / `yes` / `cancelled`). Nested confirms
+  reuse the same shape on the reply.
+
+`rpc_init` clears hooks — call `rpc_set_hook` after init (runtime does this
+after successful `rpc_init`).
 
 ## Undo and edits
 
