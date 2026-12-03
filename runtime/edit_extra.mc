@@ -108,7 +108,7 @@ bool cmd_quote(bool f, int n) {
 	}
 	push_listener(ListenerQuote);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.universal_n = n;
 			L.universal_f = f;

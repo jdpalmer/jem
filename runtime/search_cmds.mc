@@ -13,7 +13,7 @@ bool cmd_search_forward(bool f, int n) {
 	(void)n;
 	push_listener(ListenerAskString);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = AskSearchForward;
 		}
@@ -34,7 +34,7 @@ bool cmd_search_backward(bool f, int n) {
 	(void)n;
 	push_listener(ListenerAskString);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = AskSearchBackward;
 		}

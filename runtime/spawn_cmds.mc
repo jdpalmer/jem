@@ -11,7 +11,7 @@ bool cmd_spawn(bool f, int n) {
 	(void)n;
 	push_listener(ListenerAskString);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = AskSpawn;
 		}

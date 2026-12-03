@@ -39,6 +39,30 @@ synchronously for follow-ups—enqueue instead.
 | `job` | Async grep/compile/spawn; posts completion via the event ring |
 | `tags` | Project tags load/build, navigation, completion, describe |
 | `json` | DOM JSON for `~/.jem.json` |
+| `rpc` | Local JSON-RPC control plane (loopback TCP, discovery file) |
+
+## Remote control plane (`rpc`)
+
+Local bots/apps drive jem over **JSON-RPC 2.0** with `Content-Length` framing
+on loopback TCP. One thread owns the editor: `rpc_poll` accepts/reads on the
+main loop (`accept_timeout` + `Poll`); `command.run` enqueues `EventCommand`
+(with `rpc_id`) and replies via `rpc_complete` after the main loop finishes.
+
+**Do not import `runtime` from `rpc`.** Query methods (`command.list`,
+`buffer.*`) go through `rpc_set_hook` / `runtime_rpc_install_hooks`. Modal
+prompt types are `PromptListener` (renamed so they do not clash with
+`net.Listener`).
+
+Discovery file under the platform runtime dir (`os_runtime_dir` /
+`…/jem/<instance>.json`): pid, version, token, `transport: tcp`, bound
+address. Env / flags: `JEM_RPC` / `JEM_SOCKET` / `--rpc` / `--socket`,
+`JEM_INSTANCE`, `JEM_TOKEN`. Default bind is loopback; token from discovery
+or env.
+
+v1 methods: `initialize` / `capabilities`, `command.list`, `command.run`,
+`buffer.list` / `buffer.current` / `buffer.get`. Prompt reply + push
+notifications are later. `rpc_init` clears hooks — call `rpc_set_hook` after
+init (runtime does this after successful `rpc_init`).
 
 ## Undo and edits
 

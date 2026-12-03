@@ -1,4 +1,4 @@
-// event — inbound editor event bus (ring queue).
+// event - inbound editor event bus (ring queue).
 //
 // Tagged events for keys, resize, paste, mouse, and commands. Producers call
 // event_enqueue; the app drains via event_try_dequeue on each main-loop tick.
@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 enum EventKind {
@@ -29,6 +30,7 @@ struct Event {
 	char command_name[64];
 	bool command_f;
 	int command_n;
+	uint64_t rpc_id; /* 0 = not from control-plane RPC */
 };
 
 static Event g_queue[256];
@@ -131,6 +133,19 @@ Event event_paste(char *data, size_t n) {
 	e.kind = EventPaste;
 	e.paste_data = data;
 	e.paste_len = n;
+	return e;
+}
+
+// event_command builds an EventCommand for the main-loop command path.
+Event event_command(const char *name, bool f, int n, uint64_t rpc_id) {
+	Event e = {EventNone};
+	e.kind = EventCommand;
+	e.command_f = f;
+	e.command_n = n;
+	e.rpc_id = rpc_id;
+	if (name != NULL) {
+		snprintf(e.command_name, sizeof(e.command_name), "%s", name);
+	}
 	return e;
 }
 

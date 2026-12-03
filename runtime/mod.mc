@@ -14,6 +14,7 @@ import "register";
 import "mode";
 import "job";
 import "tags";
+import "rpc";
 import "os";
 import "fs";
 import "path";
@@ -91,7 +92,7 @@ enum VarFuzzyKind {
 	VarFuzzyDescribe = 1
 };
 
-struct Listener {
+struct PromptListener {
 	ListenerKind kind;
 	int universal_n;
 	bool universal_f;
@@ -108,7 +109,7 @@ enum {
 struct App {
 	bool running;
 	bool dispatching;
-	Listener listeners[MaxListeners];
+	PromptListener listeners[MaxListeners];
 	int listener_top;
 	/* macro */
 	bool macro_recording;
@@ -329,7 +330,7 @@ void push_listener(ListenerKind kind) {
 		display_set_echo("[listener stack full]");
 		return;
 	}
-	Listener *L = &g_app.listeners[g_app.listener_top++];
+	PromptListener *L = &g_app.listeners[g_app.listener_top++];
 	memset(L, 0, sizeof(*L));
 	L.kind = kind;
 }
@@ -340,7 +341,7 @@ void pop_listener() {
 	}
 }
 
-Listener *top_listener() {
+PromptListener *top_listener() {
 	if (g_app.listener_top == 0) {
 		return NULL;
 	}
@@ -1229,7 +1230,7 @@ bool cmd_copy_register(bool f, int n) {
 	}
 	push_listener(ListenerAskString);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = AskCopyRegister;
 		}
@@ -1243,7 +1244,7 @@ bool cmd_insert_register(bool f, int n) {
 	(void)n;
 	push_listener(ListenerAskString);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = AskInsertRegister;
 		}
@@ -1451,7 +1452,7 @@ static bool finish_ask_filename(int phase, const char *text_copy) {
 		if (file_needs_overwrite_confirm(b, textv)) {
 			push_listener(ListenerAskYesNo);
 			{
-				Listener *Ow = top_listener();
+				PromptListener *Ow = top_listener();
 				if (Ow != NULL) {
 					Ow.ask_phase = AskYesOverwrite;
 					snprintf(Ow.ask_buf, sizeof(Ow.ask_buf), "%s", text_copy);
@@ -1500,7 +1501,7 @@ bool cmd_write_file(bool f, int n) {
 	(void)n;
 	push_listener(ListenerAskFilename);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = AskWriteFile;
 		}
@@ -1526,7 +1527,7 @@ bool cmd_save_buffer(bool f, int n) {
 	if (file_needs_overwrite_confirm(b, "")) {
 		push_listener(ListenerAskYesNo);
 		{
-			Listener *L = top_listener();
+			PromptListener *L = top_listener();
 			if (L != NULL) {
 				L.ask_phase = AskYesOverwrite;
 				{
@@ -1552,7 +1553,7 @@ bool cmd_find_file(bool f, int n) {
 	(void)n;
 	push_listener(ListenerAskFilename);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = AskFindFile;
 		}
@@ -1566,7 +1567,7 @@ bool cmd_read_file(bool f, int n) {
 	(void)n;
 	push_listener(ListenerAskFilename);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = AskReadFile;
 		}
@@ -1624,7 +1625,7 @@ bool cmd_goto_line(bool f, int n) {
 	}
 	push_listener(ListenerAskString);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = AskGotoLine;
 		}
@@ -1638,7 +1639,7 @@ bool cmd_grep(bool f, int n) {
 	(void)n;
 	push_listener(ListenerAskString);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = AskGrep;
 		}
@@ -1652,7 +1653,7 @@ bool cmd_compile(bool f, int n) {
 	(void)n;
 	push_listener(ListenerAskString);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = AskCompile;
 		}
@@ -1680,7 +1681,7 @@ bool cmd_goto_tag(bool f, int n) {
 	}
 	push_listener(ListenerAskString);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = AskGotoTag;
 		}
@@ -1893,7 +1894,7 @@ bool cmd_query_replace(bool f, int n) {
 	search_begin_replace();
 	push_listener(ListenerReplace);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = 0;
 		}
@@ -1908,7 +1909,7 @@ bool cmd_query_re_replace(bool f, int n) {
 	search_begin_replace_re();
 	push_listener(ListenerReplace);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = 0;
 		}
@@ -1968,7 +1969,7 @@ bool cmd_universal_argument(bool f, int n) {
 	(void)n;
 	push_listener(ListenerUniversal);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.universal_n = 4;
 			L.universal_f = true;
@@ -1983,7 +1984,7 @@ bool cmd_quit(bool f, int n) {
 	if (!f && any_unsaved()) {
 		push_listener(ListenerAskYesNo);
 		{
-			Listener *L = top_listener();
+			PromptListener *L = top_listener();
 			if (L != NULL) {
 				L.ask_phase = AskYesQuit;
 			}
@@ -2011,7 +2012,7 @@ bool cmd_revert_file(bool f, int n) {
 	if (buf.is_changed) {
 		push_listener(ListenerAskYesNo);
 		{
-			Listener *L = top_listener();
+			PromptListener *L = top_listener();
 			if (L != NULL) {
 				L.ask_phase = AskYesRevert;
 				snprintf(L.ask_buf, sizeof(L.ask_buf), "%d", line);
@@ -2366,7 +2367,7 @@ static bool execute(CommandFn fn, bool f, int n) {
 }
 
 static bool handle_listener_key(uint32_t key) {
-	Listener *L = top_listener();
+	PromptListener *L = top_listener();
 	if (L == NULL) {
 		return false;
 	}
@@ -2854,7 +2855,7 @@ static bool handle_listener_key(uint32_t key) {
 					search_set_needle(text_copy);
 					push_listener(ListenerReplace);
 					{
-						Listener *N = top_listener();
+						PromptListener *N = top_listener();
 						if (N != NULL) {
 							N.ask_phase = 1;
 						}
@@ -2867,7 +2868,7 @@ static bool handle_listener_key(uint32_t key) {
 					search_update();
 					push_listener(ListenerReplace);
 					{
-						Listener *N = top_listener();
+						PromptListener *N = top_listener();
 						if (N != NULL) {
 							N.ask_phase = 2;
 						}
@@ -3106,6 +3107,34 @@ static bool handle_event(Event *e) {
 		return true;
 	case EventMouse:
 		return true;
+	case EventCommand: {
+		CommandFn fn = find_cmd(e.command_name);
+		int top = g_app.listener_top;
+		bool ok = false;
+		if (fn == NULL) {
+			if (e.rpc_id != 0) {
+				rpc_complete(e.rpc_id, false, "unknown command");
+			}
+			return true;
+		}
+		ok = execute(fn, e.command_f, e.command_n < 1 ? 1 : e.command_n);
+		if (e.rpc_id != 0) {
+			if (g_app.listener_top > top) {
+				while (g_app.listener_top > top) {
+					if (minibuffer_active()) {
+						minibuffer_cancel();
+					}
+					pop_listener();
+				}
+				rpc_complete(e.rpc_id, false, "needs_prompt");
+			} else if (!ok) {
+				rpc_complete(e.rpc_id, false, "command failed");
+			} else {
+				rpc_complete(e.rpc_id, true, NULL);
+			}
+		}
+		return true;
+	}
 	default:
 		return true;
 	}
@@ -3125,7 +3154,7 @@ static void file_check_reload() {
 	}
 	push_listener(ListenerAskYesNo);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = AskYesDiskRevert;
 			snprintf(L.ask_buf, sizeof(L.ask_buf), "%d", line);
@@ -3149,6 +3178,11 @@ static void term_event_on_resize() {
 }
 
 void runtime_run(const char[..][..] args) {
+	bool want_rpc = true;
+	char rpc_bind[128] = "127.0.0.1:0";
+	char rpc_instance[64] = "default";
+	char rpc_token[64] = {0};
+
 	memset(&g_app, 0, sizeof(g_app));
 	g_app.running = true;
 	vars_init();
@@ -3158,6 +3192,36 @@ void runtime_run(const char[..][..] args) {
 	window_init();
 	init_commands();
 	job_init();
+
+	{
+		auto (ok, val) = os_env("JEM_RPC");
+		if (ok) {
+			if (len(val) == 0 || val.eq("off") || val.eq("0")) {
+				want_rpc = false;
+			} else {
+				cstr_write(rpc_bind, val);
+			}
+		}
+	}
+	{
+		auto (ok, val) = os_env("JEM_SOCKET");
+		if (ok && len(val) > 0) {
+			cstr_write(rpc_bind, val);
+			want_rpc = true;
+		}
+	}
+	{
+		auto (ok, val) = os_env("JEM_INSTANCE");
+		if (ok && len(val) > 0) {
+			cstr_write(rpc_instance, val);
+		}
+	}
+	{
+		auto (ok, val) = os_env("JEM_TOKEN");
+		if (ok && len(val) > 0) {
+			cstr_write(rpc_token, val);
+		}
+	}
 
 	{
 		TermConfig cfg = { 0 };
@@ -3187,6 +3251,34 @@ void runtime_run(const char[..][..] args) {
 			if (len(arg) == 0) {
 				continue;
 			}
+			if (arg.eq("--no-rpc")) {
+				want_rpc = false;
+				continue;
+			}
+			if (arg.starts_with("--rpc=")) {
+				cstr_write(rpc_bind, arg[6..]);
+				want_rpc = true;
+				continue;
+			}
+			if (arg.eq("--rpc") || arg.eq("--socket")) {
+				if (i + 1 < len(args)) {
+					i++;
+					cstr_write(rpc_bind, args[i]);
+					want_rpc = true;
+				}
+				continue;
+			}
+			if (arg.starts_with("--instance=")) {
+				cstr_write(rpc_instance, arg[11..]);
+				continue;
+			}
+			if (arg.eq("--instance")) {
+				if (i + 1 < len(args)) {
+					i++;
+					cstr_write(rpc_instance, args[i]);
+				}
+				continue;
+			}
 			auto (buf, ok) = file_visit(arg);
 			if (!ok || buf == NULL) {
 				continue;
@@ -3200,11 +3292,19 @@ void runtime_run(const char[..][..] args) {
 			tags_preload();
 		}
 	}
+	if (want_rpc) {
+		if (rpc_init(ranged(rpc_bind, strlen(rpc_bind)),
+			ranged(rpc_instance, strlen(rpc_instance)),
+			ranged(rpc_token, strlen(rpc_token)))) {
+			runtime_rpc_install_hooks();
+		}
+	}
 	window_retile();
 	g_escape_pending = false;
 
 	while (g_app.running) {
 		job_poll();
+		rpc_poll();
 		if (job_take_tags_changed()) {
 			tags_invalidate();
 			tags_preload();
@@ -3274,6 +3374,7 @@ void runtime_run(const char[..][..] args) {
 			}
 		}
 	}
+	rpc_shutdown();
 	term_close();
 	display_shutdown();
 	/* Normal return: modc uniquified colliding local slots so CRT fini no longer

@@ -348,7 +348,7 @@ bool cmd_set_variable(bool f, int n) {
 	}
 	push_listener(ListenerVarFuzzy);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = VarFuzzySet;
 		}
@@ -366,7 +366,7 @@ bool cmd_describe_variable(bool f, int n) {
 	}
 	push_listener(ListenerVarFuzzy);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = VarFuzzyDescribe;
 		}
@@ -379,7 +379,7 @@ bool cmd_var_fuzzy_on_accept() {
 	char *sel = fuzzy_command_selected();
 	char name[64] = {0};
 	int phase = VarFuzzySet;
-	Listener *L = top_listener();
+	PromptListener *L = top_listener();
 	Buffer *buf = buffer_current();
 	char msg[256] = {0};
 	if (L != NULL) {
@@ -403,7 +403,7 @@ bool cmd_var_fuzzy_on_accept() {
 	/* VarFuzzySet — ask for value */
 	push_listener(ListenerAskString);
 	{
-		Listener *N = top_listener();
+		PromptListener *N = top_listener();
 		char prompt[96] = {0};
 		if (N != NULL) {
 			N.ask_phase = AskSetVariableValue;

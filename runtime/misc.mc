@@ -171,7 +171,7 @@ bool cmd_set_eol_mode(bool f, int n) {
 	}
 	push_listener(ListenerAskChoose);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = def;
 		}
@@ -182,7 +182,7 @@ bool cmd_set_eol_mode(bool f, int n) {
 
 // cmd_choose_handle_key drives the EOL choose menu. Returns true if the key was consumed.
 bool cmd_choose_handle_key(uint32_t key) {
-	Listener *L = top_listener();
+	PromptListener *L = top_listener();
 	Buffer *buf = buffer_current();
 	if (L == NULL || L.kind != ListenerAskChoose) {
 		return false;
@@ -283,7 +283,7 @@ void misc_begin_kill_confirm([[retains]] Buffer *buf, const char *prompt) {
 	g_kill_pending = buf;
 	push_listener(ListenerAskYesNo);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = AskYesKillBuffer;
 		}

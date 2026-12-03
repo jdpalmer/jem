@@ -81,7 +81,7 @@ bool cmd_delete_this_file(bool f, int n) {
 	snprintf(g_delete_path, sizeof(g_delete_path), "%s", path);
 	push_listener(ListenerAskYesNo);
 	{
-		Listener *L = top_listener();
+		PromptListener *L = top_listener();
 		if (L != NULL) {
 			L.ask_phase = AskYesDeleteFile;
 		}
