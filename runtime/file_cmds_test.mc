@@ -2,15 +2,12 @@ import "runtime";
 import "buffer";
 import "window";
 import "display";
-import "fs";
-import "str";
 
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
 static void check(bool value) {
 	if (!value) {
@@ -56,52 +53,8 @@ static void test_kill_buffer_confirm() {
 	check(buffer_find_by_name("victim") == NULL);
 }
 
-static void test_kill_scratch_rejected() {
-	(void)setup("scratch");
-	check(!cmd_kill_buffer(false, 0));
-}
-
-static void test_delete_this_file() {
-	char dir[512] = {0};
-	char path[512] = {0};
-
-	pool p {
-		auto (d, ok) = fs_mkdir_temp(&p, "", "jem-del-");
-		check(ok && len(d) > 0 && len(d) < sizeof(dir));
-		snprintf(dir, sizeof(dir), "%.*s", (int)len(d), ptr(d));
-	}
-	snprintf(path, sizeof(path), "%s/victim.txt", dir);
-	{
-		auto (w, wok) = writer_open(ranged(path, strlen(path)), OpenWrite | OpenCreate | OpenTrunc, 0);
-		check(wok);
-		(void)w.write("bye\n");
-		w.close();
-	}
-
-	(void)setup("bye");
-	Buffer *other = buffer_new();
-	check(other != NULL);
-	other.set_name("keeper");
-	check(buffer_list_add(other));
-
-	Buffer *buf = buffer_current();
-	buf.set_name("victim.txt");
-	buf.set_file_name(ranged(path, strlen(path)));
-
-	check(cmd_delete_this_file(false, 1));
-	misc_delete_file_yes();
-	{
-		auto (info, ok) = fs_stat(ranged(path, strlen(path)));
-		(void)info;
-		check(!ok);
-	}
-	check(buffer_find_by_name("victim.txt") == NULL);
-	check(buffer_current() != NULL);
-}
-
 int main() {
-	test_kill_scratch_rejected();
-	test_kill_buffer_confirm();
-	test_delete_this_file();
+	/* scratch reject + delete-this-file args covered by runtime/runtime_rpc_test.mc */
+	test_kill_buffer_confirm(); /* keeps TUI yes-confirm listener path */
 	return 0;
 }

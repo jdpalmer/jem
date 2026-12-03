@@ -237,7 +237,8 @@ bool (Buffer *buf).is_scratch() {
 	if (len(buf.name) == 0) {
 		return false;
 	}
-	return buf.name.eq(ScratchName);
+	/* ScratchName[] decays with trailing NUL; match the visible name only. */
+	return buf.name.eq(ranged(ScratchName, strlen(ScratchName)));
 }
 
 void (Buffer *buf).mark_changed() {
@@ -326,7 +327,7 @@ void buffer_list_init() {
 	if (scratch == NULL) {
 		return;
 	}
-	scratch.set_name(ScratchName);
+	scratch.set_name(ranged(ScratchName, strlen(ScratchName)));
 	if (!push(&buffer_all, scratch)) {
 		scratch.free();
 		return;

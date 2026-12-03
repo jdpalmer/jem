@@ -80,14 +80,6 @@ static void test_vars_indent() {
 	check(buf.indent.continued == 8);
 }
 
-static void test_set_variable_value_text() {
-	setup();
-	check(cmd_set_variable_value_from_text("fill-column", "90"));
-	check(vars_get_named("fill-column") == 90);
-	check(!cmd_set_variable_value_from_text("fill-column", "nope"));
-	check(!cmd_set_variable_value_from_text("no-such-var", "1"));
-}
-
 static void test_describe_command_entry() {
 	Command *c = NULL;
 	/* init_commands not run in test — describe uses g_cmds from package;
@@ -100,7 +92,7 @@ int main() {
 	test_vars_fill_column();
 	test_vars_theme_and_auto_indent();
 	test_vars_indent();
-	test_set_variable_value_text();
+	/* set-variable args path covered by runtime/runtime_rpc_test.mc */
 	test_describe_command_entry();
 	return 0;
 }

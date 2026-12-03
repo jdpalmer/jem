@@ -184,6 +184,24 @@ static void test_args_direct() {
 	}
 
 	{
+		const char *err = NULL;
+		JsonValue *args = parse_obj("{\"name\":\"*scratch*\"}");
+		(void)runtime_rpc_try_args("switch-to-buffer", args, &err);
+		if (err != NULL) {
+			fprintf(stderr, "switch scratch err=%s\n", err);
+		}
+		check(err == NULL, "switch *scratch* args");
+		check(buffer_current() != NULL && buffer_current().is_scratch(), "on *scratch*");
+		json_free(args);
+		/* back to visited file for later delete */
+		{
+			Buffer *visit = buffer_find_by_name("rpc-visit.txt");
+			check(visit != NULL, "visit listed after switch");
+			window_switch_buffer(visit);
+		}
+	}
+
+	{
 		Buffer *other = buffer_new();
 		check(other != NULL, "other buf");
 		other.set_name("victim");
@@ -500,14 +518,51 @@ static void test_tcp_args_and_queries() {
 	}
 	{
 		char *resp = rpc_call(15, "command.run",
+			"{\"name\":\"switch-to-buffer\",\"args\":{\"name\":\"*scratch*\"}}");
+		if (resp != NULL) {
+			fprintf(stderr, "switch scratch resp=%s\n", resp);
+		}
+		check(resp != NULL && strstr(resp, "\"ok\"") != NULL, "switch *scratch* tcp");
+		free(resp);
+		check(buffer_current() != NULL && buffer_current().is_scratch(), "tcp on scratch");
+	}
+	{
+		char *resp = rpc_call(16, "command.run",
 			"{\"name\":\"switch-to-buffer\",\"args\":{\"name\":\"tcp-a.txt\"}}");
 		check(resp != NULL && strstr(resp, "\"ok\"") != NULL, "switch tcp-a");
 		free(resp);
 	}
 	{
-		char *resp = rpc_call(16, "buffer.current", "{}");
+		char *resp = rpc_call(17, "buffer.current", "{}");
 		check(resp != NULL && strstr(resp, "tcp-a.txt") != NULL, "current tcp-a after switch");
 		free(resp);
+	}
+	/* write-file overwrite confirm via args */
+	{
+		Buffer *buf = buffer_current();
+		check(buf != NULL, "buf for overwrite");
+		buf.file_mtime_ns = 1;
+		{
+			auto (w, wok) = writer_open(ranged(path, strlen(path)), OpenWrite | OpenCreate | OpenTrunc, 0);
+			check(wok, "touch tcp-a for mtime");
+			(void)w.write("alpha\nbeta\nchanged\n");
+			w.close();
+		}
+		snprintf(params, sizeof(params),
+			"{\"name\":\"write-file\",\"args\":{\"path\":\"%s\"}}", path);
+		{
+			char *resp = rpc_call(18, "command.run", params);
+			check(resp != NULL && strstr(resp, "needs_confirm:overwrite") != NULL,
+				"write-file needs confirm");
+			free(resp);
+		}
+		snprintf(params, sizeof(params),
+			"{\"name\":\"write-file\",\"args\":{\"path\":\"%s\",\"yes\":true}}", path);
+		{
+			char *resp = rpc_call(19, "command.run", params);
+			check(resp != NULL && strstr(resp, "\"ok\"") != NULL, "write-file with yes");
+			free(resp);
+		}
 	}
 
 	rpc_session_end();
@@ -599,6 +654,89 @@ static void test_tcp_interactive() {
 			free(resp);
 		}
 		check(g_app.listener_top == 0, "cancel cleared listener");
+	}
+
+	/* nested overwrite: interactive write-file → filename → yesno */
+	{
+		char overpath[512] = {0};
+		snprintf(overpath, sizeof(overpath), "%s/nested.txt", dir);
+		{
+			auto (w, wok) = writer_open(ranged(overpath, strlen(overpath)),
+				OpenWrite | OpenCreate | OpenTrunc, 0);
+			check(wok, "write nested.txt");
+			(void)w.write("v1\n");
+			w.close();
+		}
+		{
+			char pjson[640] = {0};
+			snprintf(pjson, sizeof(pjson),
+				"{\"name\":\"find-file\",\"args\":{\"path\":\"%s\"}}", overpath);
+			char *resp = rpc_call(20, "command.run", pjson);
+			check(resp != NULL && strstr(resp, "\"ok\"") != NULL, "open nested");
+			free(resp);
+		}
+		{
+			Buffer *buf = buffer_current();
+			check(buf != NULL, "nested buf");
+			buf.file_mtime_ns = 1;
+			auto (w, wok) = writer_open(ranged(overpath, strlen(overpath)),
+				OpenWrite | OpenCreate | OpenTrunc, 0);
+			check(wok, "change nested on disk");
+			(void)w.write("v2\n");
+			w.close();
+		}
+		{
+			char *resp = rpc_call(21, "command.run",
+				"{\"name\":\"write-file\",\"interactive\":true}");
+			check(resp != NULL && strstr(resp, "prompt") != NULL, "write interactive prompt");
+			prompt_id = 0;
+			if (resp != NULL) {
+				prompt_id = parse_json_id_after(strstr(resp, "\"prompt\""));
+				free(resp);
+			}
+			check(prompt_id > 0, "write prompt id");
+		}
+		{
+			char req[768] = {0};
+			snprintf(req, sizeof(req),
+				"{\"jsonrpc\":\"2.0\",\"id\":22,\"method\":\"prompt.reply\","
+				"\"params\":{\"id\":%lld,\"value\":\"%s\"}}",
+				prompt_id, overpath);
+			check(write_frame(req), "reply write path");
+			runtime_rpc_pump();
+			os_sleep_ms(10);
+			runtime_rpc_pump();
+			{
+				char *resp = read_frame();
+				check(resp != NULL, "nested prompt resp");
+				if (resp != NULL) {
+					fprintf(stderr, "nested write reply=%s\n", resp);
+					check(strstr(resp, "\"status\":\"prompt\"") != NULL ||
+						strstr(resp, "\"status\": \"prompt\"") != NULL,
+						"nested status prompt");
+					check(strstr(resp, "yesno") != NULL, "nested yesno");
+					prompt_id = parse_json_id_after(strstr(resp, "\"prompt\""));
+					free(resp);
+				}
+			}
+		}
+		{
+			char req[256] = {0};
+			snprintf(req, sizeof(req),
+				"{\"jsonrpc\":\"2.0\",\"id\":23,\"method\":\"prompt.reply\","
+				"\"params\":{\"id\":%lld,\"yes\":true}}",
+				prompt_id);
+			check(write_frame(req), "reply overwrite yes");
+			runtime_rpc_pump();
+			os_sleep_ms(10);
+			runtime_rpc_pump();
+			{
+				char *resp = read_frame();
+				check(resp != NULL && strstr(resp, "\"ok\"") != NULL, "overwrite yes ok");
+				free(resp);
+			}
+		}
+		check(g_app.listener_top == 0, "no listeners after nested");
 	}
 
 	rpc_session_end();
