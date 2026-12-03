@@ -218,6 +218,12 @@ Most commands without a default keybinding can be run from the command palette.
 On startup jem creates a permanent `*scratch*` buffer. It cannot be killed and
 is never treated as modified (quit will not prompt for it).
 
+With no file arguments, jem opens a read-only `*home*` buffer listing
+bookmarked files (alphabetical) and recent files (MRU). Press `Enter` on a
+path to visit it. `M-x home` rebuilds the list; `M-x bookmark-toggle` stars or
+unstars the current file (★ appears on the modeline when bookmarked). State is
+stored in `~/.jem-state.json`.
+
 | Key | Action |
 |-----|--------|
 | `C-x b` | Switch to a buffer (interactive picker) |
@@ -273,6 +279,8 @@ These commands have no default keybinding; invoke them with `M-x`:
 |---------|--------|
 | `grep` | Ripgrep project search → `*grep*` buffer; `Enter` jumps to match |
 | `compile` | Run a build command → `*compile*` buffer; `Enter` visits diagnostic |
+| `home` | Show `*home*` bookmarks + recent files |
+| `bookmark-toggle` | Bookmark or unbookmark the current file |
 | `describe-command` | Show one command name and its description |
 | `describe-variable` | Show one variable value and description |
 | `set-variable` | Interactively set an editor variable |

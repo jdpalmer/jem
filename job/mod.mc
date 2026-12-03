@@ -160,7 +160,7 @@ static bool job_project_root(char *dst, size_t cap) {
 	}
 }
 
-[[provides]] static void *job_loc_alloc(char *path, int line, int column) {
+[[provides]] void *job_loc_alloc(char *path, int line, int column) {
 	if (path == NULL) {
 		return NULL;
 	}
@@ -920,7 +920,7 @@ bool job_cursor_loc(char *path_out, size_t path_cap, int *line_out, int *col_out
 	if (len(buf.name) == 0) {
 		return false;
 	}
-	if (!buf.name.eq("*grep*") && !buf.name.eq("*compile*")) {
+	if (!buf.name.eq("*grep*") && !buf.name.eq("*compile*") && !buf.name.eq("*home*")) {
 		return false;
 	}
 	Line *line = buf.line(w.cursor.line);

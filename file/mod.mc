@@ -29,6 +29,19 @@ static EolMode detect_eol(char *data, size_t n) {
 enum {
 	FilePathMax = 4096 };
 
+typedef void (*FileAfterVisitFn)(Buffer *buf);
+static FileAfterVisitFn g_file_after_visit;
+
+void file_set_after_visit(FileAfterVisitFn fn) {
+	g_file_after_visit = fn;
+}
+
+static void file_note_visit(Buffer *buf) {
+	if (g_file_after_visit != NULL && buf != NULL) {
+		g_file_after_visit(buf);
+	}
+}
+
 // file_resolve_path writes a cleaned logical path into dst (~, relative → cwd).
 bool file_resolve_path(char *dst, size_t dstcap, const char[..] path) {
 	if (dst == NULL || dstcap < 2 || len(path) == 0) {
@@ -295,6 +308,17 @@ bool file_save(Buffer *buf, const char[..] path) {
 	buf.is_changed = false;
 	buf.saved_undo_serial = buf.serial;
 	file_sync_mtime(buf);
+	/* Modeline paints '*' from is_changed; force a refresh or it sticks until
+	 * the next cursor move. */
+	{
+		size_t i = 0;
+		for (; i < window_active.count; i++) {
+			Window *win = window_active.windows[i];
+			if (win != NULL && win.buffer == buf) {
+				win.should_update_mode_line = true;
+			}
+		}
+	}
 	return true;
 }
 
@@ -315,10 +339,17 @@ bool file_save(Buffer *buf, const char[..] path) {
 			 * buffer was opened under an older mode mapping. */
 			file_apply_path_meta(b, use);
 			buffer_set_current(b);
+			file_note_visit(b);
 			return (b, true);
 		}
 	}
-	return file_load(use);
+	{
+		auto (buf, ok) = file_load(use);
+		if (ok && buf != NULL) {
+			file_note_visit(buf);
+		}
+		return (buf, ok);
+	}
 }
 
 // file_visit_location opens path and moves the cursor to 1-based line/column.

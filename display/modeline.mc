@@ -12,10 +12,16 @@ const char[..] app_version =
 
 static bool g_macro_recording;
 static bool g_macro_present;
+typedef bool (*DisplayBookmarkedFn)(const char[..] path);
+static DisplayBookmarkedFn g_bookmarked_fn;
 
 void display_set_macro_state(bool recording, bool present) {
 	g_macro_recording = recording;
 	g_macro_present = present;
+}
+
+void display_set_bookmarked_fn(DisplayBookmarkedFn fn) {
+	g_bookmarked_fn = fn;
 }
 
 static void fit_buffer_name(const char[..] name, char[..] out) {
@@ -179,6 +185,18 @@ void paint_modeline(Window *win, int row) {
 	col++;
 	put_rune(&g_screen, row, col, (uint32_t)'b', name_st);
 	col++;
+	{
+		bool starred = false;
+		if (g_bookmarked_fn != NULL && len(win.buffer.file_name) > 0) {
+			starred = g_bookmarked_fn(win.buffer.file_name);
+		}
+		if (starred) {
+			put_rune(&g_screen, row, col, 0x2605u, name_st); /* ★ */
+		} else {
+			put_rune(&g_screen, row, col, (uint32_t)' ', gut);
+		}
+		col++;
+	}
 	{
 		char ver_label[64] = {0};
 		const char[..] ver = app_version;

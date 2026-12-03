@@ -553,7 +553,7 @@ bool cmd_newline_and_indent(bool f, int n) {
 	Buffer *b = buffer_current();
 	(void)f;
 	if (b != NULL && len(b.name) > 0) {
-		if (b.name.eq("*grep*") || b.name.eq("*compile*")) {
+		if (b.name.eq("*grep*") || b.name.eq("*compile*") || b.name.eq("*home*")) {
 			return job_visit_at_point();
 		}
 		if (b.name.eq("*tags*") ||
@@ -2267,6 +2267,9 @@ void init_commands() {
 	reg_cmd("universal-argument", cmd_universal_argument);
 	reg_cmd("save-buffers-kill-terminal", cmd_quit);
 	reg_cmd("execute-extended-command", cmd_execute_extended);
+	reg_cmd_doc("home", cmd_home, "Show bookmarks and recent files.");
+	reg_cmd_doc("bookmark-toggle", cmd_bookmark_toggle,
+		"Bookmark or unbookmark the current file.");
 
 	bind_key(TermKeyRight, cmd_forward_char);
 	bind_key(TermKeyLeft, cmd_backward_char);
@@ -3402,6 +3405,16 @@ void runtime_after_buffer_edit(Buffer *buf, Location begin, Location end, Locati
 	mouse_after_buffer_edit(buf);
 }
 
+static void runtime_after_file_visit(Buffer *buf) {
+	if (buf == NULL || len(buf.file_name) == 0) {
+		return;
+	}
+	if (len(buf.name) > 0 && buf.name[0] == '*') {
+		return;
+	}
+	state_recent_push(buf.file_name);
+}
+
 /* Bracketed paste often carries CRLF/CR; buffer lines only split on \n, so a
  * literal CR ends up in the cell grid and the TTY treats it as carriage-return
  * (cursor to col 0 → gutter overrun). Also drop NULs and other C0 controls. */
@@ -3506,6 +3519,9 @@ void runtime_run(const char[..][..] args) {
 	crash_init(term_close);
 	display_init();
 	config_load();
+	state_load();
+	display_set_bookmarked_fn(state_path_bookmarked);
+	file_set_after_visit(runtime_after_file_visit);
 
 	/* Load argv files; leave *scratch* alone; show the first path (jem.go).
 	 * args[0] is the program name; remaining entries are views into argv (NUL excluded). */
@@ -3556,6 +3572,8 @@ void runtime_run(const char[..][..] args) {
 		if (first != NULL && window_current() != NULL) {
 			window_switch_buffer(first);
 			tags_preload();
+		} else {
+			(void)cmd_home(false, 1);
 		}
 	}
 	if (want_rpc) {
