@@ -43,3 +43,12 @@ vgcore.*
 *.out
 
 planning/
+
+# Python (jem-rpc under python/)
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+python/*.egg-info/
+python/dist/
+python/build/

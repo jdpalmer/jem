@@ -84,6 +84,9 @@ after successful `rpc_init`).
 Tests: `rpc/rpc_test.mc` covers framing/auth/pending; `runtime/runtime_rpc_test.mc`
 drives real commands via `runtime_rpc_pump` (args-first + interactive TCP).
 
+Python bots use `python/jem_rpc` (`pip install -e ./python`, package name
+`jem-rpc`). Other language connectors can live under `python/` later.
+
 ## Undo and edits
 
 `buffer` owns interactive undo (`begin_command` / `end_command`, `set_text`).
