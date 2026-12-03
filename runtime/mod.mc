@@ -3363,6 +3363,16 @@ static bool handle_event(Event *e) {
 	}
 }
 
+/* Drain rpc I/O and pending events (tests / non-TTY helpers). */
+void runtime_rpc_pump() {
+	Event e = {EventNone};
+	rpc_poll();
+	while (event_try_dequeue(&e)) {
+		(void)handle_event(&e);
+		event_free(&e);
+	}
+}
+
 // runtime_run is the process entry after main.
 // file_check_reload reloads the current buffer when its file changes on disk
 // (jem.go CheckReloadCurrentBuffer / jem.c file_check_reload).

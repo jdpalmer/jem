@@ -81,6 +81,9 @@ Methods: `initialize` / `capabilities`, `command.list`, `command.run`,
 `rpc_init` clears hooks — call `rpc_set_hook` after init (runtime does this
 after successful `rpc_init`).
 
+Tests: `rpc/rpc_test.mc` covers framing/auth/pending; `runtime/runtime_rpc_test.mc`
+drives real commands via `runtime_rpc_pump` (args-first + interactive TCP).
+
 ## Undo and edits
 
 `buffer` owns interactive undo (`begin_command` / `end_command`, `set_text`).
