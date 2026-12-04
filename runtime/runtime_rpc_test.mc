@@ -79,16 +79,17 @@ static void editor_setup(const char *text) {
 	}
 }
 
-[[provides]] static JsonValue *parse_obj(const char *src) {
-	JsonError err = {0};
-	JsonValue *v = json_parse(src, &err);
-	if (v == NULL) {
-		fprintf(stderr, "parse fail: %s\n", err.message != NULL ? err.message : "?");
+static JsonValue* parse_obj([[region]] Pool* p, const char* src) {
+	auto (v, err) = json_parse(p, str_from_cstr(src));
+	if (err.code != JsonOk) {
+		fprintf(stderr, "parse fail\n");
+		return NULL;
 	}
 	return v;
 }
 
 static void test_args_direct() {
+	pool rpc_pool {
 	char dir[512] = {0};
 	char path[512] = {0};
 
@@ -96,57 +97,57 @@ static void test_args_direct() {
 	editor_setup("aaa bbb aaa\nline2\n");
 
 	{
-		JsonValue *args = parse_obj("{\"text\":\"bbb\"}");
+		JsonValue *args = parse_obj(&rpc_pool, "{\"text\":\"bbb\"}");
 		const char *err = NULL;
 		Location loc = { .line = 1, .offset = 0 };
 		window_current().set_cursor(loc);
 		(void)runtime_rpc_try_args("search-forward", args, &err);
 		check(err == NULL, "search-forward ok");
 		check(window_current().cursor.offset == 7, "search landed");
-		json_free(args);
+		/* pool-backed */
 	}
 
 	{
-		JsonValue *args = parse_obj("{\"line\":2}");
+		JsonValue *args = parse_obj(&rpc_pool, "{\"line\":2}");
 		const char *err = NULL;
 		check(args != NULL, "parse goto args");
 		(void)runtime_rpc_try_args("goto-line", args, &err);
 		check(err == NULL, "goto-line ok");
 		check(window_current() != NULL && window_current().cursor.line == 2, "goto line 2");
-		json_free(args);
+		/* pool-backed */
 	}
 
 	{
-		JsonValue *args = parse_obj("{\"name\":\"fill-column\",\"value\":\"77\"}");
+		JsonValue *args = parse_obj(&rpc_pool, "{\"name\":\"fill-column\",\"value\":\"77\"}");
 		const char *err = NULL;
 		(void)runtime_rpc_try_args("set-variable", args, &err);
 		check(err == NULL, "set-variable ok");
 		check(vars_get_named("fill-column") == 77, "fill-column 77");
-		json_free(args);
+		/* pool-backed */
 	}
 
 	{
-		JsonValue *args = parse_obj("{\"name\":\"fill-column\",\"value\":\"nope\"}");
+		JsonValue *args = parse_obj(&rpc_pool, "{\"name\":\"fill-column\",\"value\":\"nope\"}");
 		const char *err = NULL;
 		(void)runtime_rpc_try_args("set-variable", args, &err);
 		check(err != NULL && strstr(err, "set-variable") != NULL, "set-variable bad");
-		json_free(args);
+		/* pool-backed */
 	}
 
 	{
-		JsonValue *args = parse_obj("{}");
+		JsonValue *args = parse_obj(&rpc_pool, "{}");
 		const char *err = NULL;
 		(void)runtime_rpc_try_args("find-file", args, &err);
 		check(err != NULL && strstr(err, "missing_arg:path") != NULL, "find-file missing");
-		json_free(args);
+		/* pool-backed */
 	}
 
 	{
-		JsonValue *args = parse_obj("{\"yes\":true}");
+		JsonValue *args = parse_obj(&rpc_pool, "{\"yes\":true}");
 		const char *err = NULL;
 		(void)runtime_rpc_try_args("kill-buffer", args, &err);
 		check(err != NULL && strstr(err, "scratch") != NULL, "kill scratch rejected");
-		json_free(args);
+		/* pool-backed */
 	}
 
 	pool p {
@@ -166,7 +167,7 @@ static void test_args_direct() {
 		const char *err = NULL;
 		snprintf(json, sizeof(json), "{\"path\":\"%s\"}", path);
 		{
-		JsonValue *args = parse_obj(json);
+		JsonValue *args = parse_obj(&rpc_pool, json);
 		(void)runtime_rpc_try_args("find-file", args, &err);
 		check(err == NULL, "find-file args");
 		{
@@ -179,20 +180,20 @@ static void test_args_direct() {
 				check(strstr(pathchk, "rpc-visit.txt") != NULL, "visited buffer");
 			}
 		}
-		json_free(args);
+		/* pool-backed */
 		}
 	}
 
 	{
 		const char *err = NULL;
-		JsonValue *args = parse_obj("{\"name\":\"*scratch*\"}");
+		JsonValue *args = parse_obj(&rpc_pool, "{\"name\":\"*scratch*\"}");
 		(void)runtime_rpc_try_args("switch-to-buffer", args, &err);
 		if (err != NULL) {
 			fprintf(stderr, "switch scratch err=%s\n", err);
 		}
 		check(err == NULL, "switch *scratch* args");
 		check(buffer_current() != NULL && buffer_current().is_scratch(), "on *scratch*");
-		json_free(args);
+		/* pool-backed */
 		/* back to visited file for later delete */
 		{
 			Buffer *visit = buffer_find_by_name("rpc-visit.txt");
@@ -207,19 +208,19 @@ static void test_args_direct() {
 		other.set_name("victim");
 		check(buffer_list_add(other), "add victim");
 		{
-			JsonValue *args = parse_obj("{\"name\":\"victim\"}");
+			JsonValue *args = parse_obj(&rpc_pool, "{\"name\":\"victim\"}");
 			const char *err = NULL;
 			(void)runtime_rpc_try_args("kill-buffer", args, &err);
 			check(err != NULL && strstr(err, "missing_arg:yes") != NULL, "kill needs yes");
-			json_free(args);
+			/* pool-backed */
 		}
 		{
-			JsonValue *args = parse_obj("{\"name\":\"victim\",\"yes\":true}");
+			JsonValue *args = parse_obj(&rpc_pool, "{\"name\":\"victim\",\"yes\":true}");
 			const char *err = NULL;
 			(void)runtime_rpc_try_args("kill-buffer", args, &err);
 			check(err == NULL, "kill with yes");
 			check(buffer_find_by_name("victim") == NULL, "victim gone");
-			json_free(args);
+			/* pool-backed */
 		}
 	}
 
@@ -233,7 +234,7 @@ static void test_args_direct() {
 		check(buffer_list_add(keeper), "add keeper");
 		window_switch_buffer(visit);
 		{
-			JsonValue *args = parse_obj("{\"yes\":true}");
+			JsonValue *args = parse_obj(&rpc_pool, "{\"yes\":true}");
 			(void)runtime_rpc_try_args("delete-this-file", args, &err);
 			if (err != NULL) {
 				fprintf(stderr, "delete err=%s\n", err);
@@ -244,8 +245,9 @@ static void test_args_direct() {
 				(void)info;
 				check(!ok, "file removed");
 			}
-			json_free(args);
+			/* pool-backed */
 		}
+	}
 	}
 }
 

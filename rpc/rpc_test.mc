@@ -34,29 +34,28 @@ static void cli_close() {
 	}
 }
 
-[[provides]] static JsonValue *test_hook(const char *method, const JsonValue *params, const char **err) {
+[[provides]] static JsonValue* test_hook([[region]] Pool* p, const char* method, const JsonValue* params, const char** err) {
 	(void)params;
 	if (err != NULL) {
 		*err = NULL;
 	}
 	if (method != NULL && strcmp(method, "command.list") == 0) {
-		JsonValue *arr = json_new_array();
-		JsonValue *obj = json_new_object();
+		JsonValue* arr = json_array(p);
+		JsonValue* obj = json_object(p);
 		if (arr == NULL || obj == NULL) {
-			if (arr != NULL) {
-				json_free(arr);
-			}
-			if (obj != NULL) {
-				json_free(obj);
-			}
 			if (err != NULL) {
 				*err = "oom";
 			}
 			return NULL;
 		}
-		json_object_set(obj, "name", json_new_string("forward-char"));
-		json_object_set(obj, "doc", json_new_string("move forward"));
-		json_array_append(arr, obj);
+		if (!obj.set(p, "name", json_string(p, "forward-char")) ||
+			!obj.set(p, "doc", json_string(p, "move forward")) ||
+			!arr.push(p, obj)) {
+			if (err != NULL) {
+				*err = "oom";
+			}
+			return NULL;
+		}
 		return arr;
 	}
 	if (err != NULL) {
@@ -313,10 +312,12 @@ static void test_rpc_session() {
 				bool got = event_try_dequeue(&e);
 				check(got && e.kind == EventCommand, "args run enqueued");
 				if (got && e.rpc_id != 0) {
-					const JsonValue *args = rpc_pending_args(e.rpc_id);
-					check(args != NULL, "args present on pending");
-					check(!rpc_pending_interactive(e.rpc_id), "args run not interactive");
-					rpc_complete(e.rpc_id, true, NULL);
+					pool evp {
+						auto (args, args_ok) = rpc_pending_args(&evp, e.rpc_id);
+						check(args_ok && args != NULL, "args present on pending");
+						check(!rpc_pending_interactive(e.rpc_id), "args run not interactive");
+						rpc_complete(e.rpc_id, true, NULL);
+					}
 				}
 				event_free(&e);
 			}

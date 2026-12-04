@@ -169,133 +169,111 @@ static void config_apply_var_text(const char *key, const char *text) {
 	}
 }
 
-static void config_apply_var_value(const char *key, const JsonValue *value) {
-	char numbuf[64] = {0};
-	uint32_t whole = 0;
+static void config_apply_var_value([[region]] Pool* p, const char* key, const JsonValue* value) {
+	char numbuf[64] = {
+		0
+	};
 
-	if (key == NULL || value == NULL) {
+	if (p == NULL || key == NULL || value == NULL) {
 		return;
 	}
-	if (json_uint32_value(value, &whole)) {
-		snprintf(numbuf, sizeof(numbuf), "%u", whole);
-		config_apply_var_text(key, numbuf);
-		return;
+	{
+		auto (n, ok) = value.as_i64();
+		if (ok && n >= 0 && n <= 4294967295L) {
+			snprintf(numbuf, sizeof(numbuf), "%u", (unsigned int)n);
+			config_apply_var_text(key, numbuf);
+			return;
+		}
 	}
-	if (json_type(value) == JSON_NUMBER) {
+	if (value.kind() == JsonNumber) {
 		display_set_echo("ignoring invalid config value");
 		return;
 	}
-	const char *string_value = json_string_value(value);
-	if (string_value != NULL) {
-		config_apply_var_text(key, string_value);
+	auto (string_value, sok) = value.as_string();
+	if (sok) {
+		config_apply_var_text(key, p.cstr(string_value));
 	}
 }
 
-static void config_apply_keybindings_obj(const JsonValue *keybindings) {
-	size_t i = 0;
-
+static void config_apply_keybindings_obj([[region]] Pool* p, const JsonValue* keybindings) {
 	if (keybindings == NULL) {
 		return;
 	}
-	if (json_type(keybindings) != JSON_OBJECT) {
+	if (keybindings.kind() != JsonObject) {
 		display_set_echo("invalid JSON keybindings object");
 		return;
 	}
-	size_t n = json_object_size(keybindings);
-	for (; i < n; i++) {
-		const char *obj_key = NULL;
-		size_t key_len = 0;
-		const JsonValue *value = NULL;
-		char chord[ConfigKeyMax] = {0};
-
-		obj_key = json_object_key_at(keybindings, i);
-		if (obj_key == NULL) {
+	for (size_t i = 0; i < keybindings.len(); i++) {
+		char chord[ConfigKeyMax] = {
+			0
+		};
+		auto (obj_key, value, ok) = keybindings.entry_at(i);
+		if (!ok || value == NULL) {
 			continue;
 		}
-		key_len = json_object_key_len_at(keybindings, i);
-		if (key_len + 1 > sizeof(chord)) {
+		if (len(obj_key) + 1 > sizeof(chord)) {
 			display_set_echo("invalid JSON keybinding code");
 			continue;
 		}
-		memcpy(chord, obj_key, key_len);
-		chord[key_len] = 0;
-		value = json_object_value_at(keybindings, i);
-		if (value == NULL) {
-			continue;
-		}
-		if (json_type(value) == JSON_NULL) {
+		memcpy(chord, ptr(obj_key), len(obj_key));
+		chord[len(obj_key)] = 0;
+		if (value.kind() == JsonNull) {
 			config_apply_binding(chord, NULL, true);
 			continue;
 		}
-		if (json_type(value) != JSON_STRING) {
+		if (value.kind() != JsonString) {
 			display_set_echo("invalid JSON keybinding value");
 			continue;
 		}
-		{
-			const char *cmd = json_string_value(value);
-			if (cmd == NULL) {
-				display_set_echo("invalid JSON command name");
-				continue;
-			}
-			config_apply_binding(chord, cmd, false);
+		auto (cmd, cok) = value.as_string();
+		if (!cok) {
+			display_set_echo("invalid JSON command name");
+			continue;
 		}
+		config_apply_binding(chord, p.cstr(cmd), false);
 	}
 }
 
 // config_apply_json applies a jem.json document (variables + keybindings).
-bool config_apply_json(char *text, size_t n) {
-	JsonError err = {0};
-	size_t i = 0;
-
+bool config_apply_json(char* text, size_t n) {
 	if (text == NULL) {
 		return false;
 	}
-	JsonValue *root = json_parse_n(text, n, &err);
-	if (root == NULL) {
-		return false;
-	}
-	/* No defer json_free: derived key/value pointers would be treated as
-	 * consumed after defer of the root. Free explicitly at the end. */
-	if (json_type(root) != JSON_OBJECT) {
-		json_free(root);
-		return false;
-	}
-
-	size_t count = json_object_size(root);
-	for (; i < count; i++) {
-		char name[ConfigKeyMax] = {0};
-		const char *obj_key = json_object_key_at(root, i);
-		if (obj_key == NULL) {
-			continue;
+	pool p {
+		auto (root, err) = json_parse(&p, ranged(text, n));
+		if (err.code != JsonOk || root.kind() != JsonObject) {
+			return false;
 		}
-		size_t key_len = json_object_key_len_at(root, i);
-		if (key_len + 1 > sizeof(name)) {
-			continue;
-		}
-		memcpy(name, obj_key, key_len);
-		name[key_len] = 0;
-		const JsonValue *value = json_object_value_at(root, i);
-		if (value == NULL) {
-			continue;
-		}
-		if (strcmp(name, "keybindings") == 0) {
-			config_apply_keybindings_obj(value);
-			continue;
-		}
-		if (strcmp(name, "theme") == 0 && json_type(value) == JSON_STRING) {
-			const char *theme = json_string_value(value);
-			if (theme != NULL && strcmp(theme, "light") == 0) {
-				(void)vars_set_named("theme-mode", 1);
-			} else if (theme != NULL && strcmp(theme, "dark") == 0) {
-				(void)vars_set_named("theme-mode", 0);
+		for (size_t i = 0; i < root.len(); i++) {
+			char name[ConfigKeyMax] = {
+				0
+			};
+			auto (obj_key, value, ok) = root.entry_at(i);
+			if (!ok || value == NULL) {
+				continue;
 			}
-			continue;
+			if (len(obj_key) + 1 > sizeof(name)) {
+				continue;
+			}
+			memcpy(name, ptr(obj_key), len(obj_key));
+			name[len(obj_key)] = 0;
+			if (strcmp(name, "keybindings") == 0) {
+				config_apply_keybindings_obj(&p, value);
+				continue;
+			}
+			if (strcmp(name, "theme") == 0 && value.kind() == JsonString) {
+				auto (theme, tok) = value.as_string();
+				if (tok && theme.eq("light")) {
+					(void)vars_set_named("theme-mode", 1);
+				} else if (tok && theme.eq("dark")) {
+					(void)vars_set_named("theme-mode", 0);
+				}
+				continue;
+			}
+			config_apply_var_value(&p, name, value);
 		}
-		config_apply_var_value(name, value);
+		return true;
 	}
-
-	json_free(root);
-	return true;
 }
 
 // config_load reads ~/.jem.json when present (jem.go ConfigLoad).

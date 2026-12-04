@@ -3231,16 +3231,18 @@ static bool handle_event(Event *e) {
 			return true;
 		}
 		if (e.rpc_id != 0) {
-			const JsonValue *args = rpc_pending_args(e.rpc_id);
-			if (args != NULL) {
-				const char *aerr = NULL;
-				(void)runtime_rpc_try_args(e.command_name, args, &aerr);
-				if (aerr != NULL) {
-					rpc_complete(e.rpc_id, false, aerr);
-				} else {
-					rpc_complete(e.rpc_id, true, NULL);
+			pool rpc_args {
+				auto (args, aok) = rpc_pending_args(&rpc_args, e.rpc_id);
+				if (aok && args != NULL) {
+					const char* aerr = NULL;
+					(void)runtime_rpc_try_args(e.command_name, args, &aerr);
+					if (aerr != NULL) {
+						rpc_complete(e.rpc_id, false, aerr);
+					} else {
+						rpc_complete(e.rpc_id, true, NULL);
+					}
+					return true;
 				}
-				return true;
 			}
 		}
 		ok = execute(fn, e.command_f, e.command_n < 1 ? 1 : e.command_n);

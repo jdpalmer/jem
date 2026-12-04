@@ -148,60 +148,40 @@ static bool state_write_file(char *path, const char *text) {
 }
 
 bool state_save() {
-	char path[StatePathMax] = {0};
+	char path[StatePathMax] = {
+		0
+	};
 	if (!state_path_file(path, sizeof(path))) {
 		return false;
 	}
-	JsonValue *root = json_new_object();
-	JsonValue *bookmarks = json_new_array();
-	JsonValue *recent = json_new_array();
-	if (root == NULL || bookmarks == NULL || recent == NULL) {
-		json_free(root);
-		json_free(bookmarks);
-		json_free(recent);
-		return false;
-	}
-	int i = 0;
-	for (; i < g_nbookmarks; i++) {
-		JsonValue *s = json_new_string(g_bookmarks[i]);
-		if (s == NULL || !json_array_append(bookmarks, s)) {
-			json_free(s);
-			json_free(root);
-			json_free(bookmarks);
-			json_free(recent);
+	pool p {
+		JsonValue* root = json_object(&p);
+		JsonValue* bookmarks = json_array(&p);
+		JsonValue* recent = json_array(&p);
+		if (root == NULL || bookmarks == NULL || recent == NULL) {
 			return false;
 		}
-	}
-	i = 0;
-	for (; i < g_nrecent; i++) {
-		JsonValue *s = json_new_string(g_recent[i]);
-		if (s == NULL || !json_array_append(recent, s)) {
-			json_free(s);
-			json_free(root);
-			json_free(bookmarks);
-			json_free(recent);
+		for (int i = 0; i < g_nbookmarks; i++) {
+			JsonValue* s = json_string(&p, str_from_cstr(g_bookmarks[i]));
+			if (s == NULL || !bookmarks.push(&p, s)) {
+				return false;
+			}
+		}
+		for (int i = 0; i < g_nrecent; i++) {
+			JsonValue* s = json_string(&p, str_from_cstr(g_recent[i]));
+			if (s == NULL || !recent.push(&p, s)) {
+				return false;
+			}
+		}
+		if (!root.set(&p, "bookmarks", bookmarks) || !root.set(&p, "recent", recent)) {
 			return false;
 		}
+		auto (text, err) = root.stringify(&p);
+		if (err.code != JsonOk) {
+			return false;
+		}
+		return state_write_file(path, p.cstr(text));
 	}
-	if (!json_object_set(root, "bookmarks", bookmarks)) {
-		json_free(root);
-		json_free(bookmarks);
-		json_free(recent);
-		return false;
-	}
-	if (!json_object_set(root, "recent", recent)) {
-		json_free(root);
-		json_free(recent);
-		return false;
-	}
-	char *text = json_stringify(root);
-	json_free(root);
-	if (text == NULL) {
-		return false;
-	}
-	bool ok = state_write_file(path, text);
-	free(text);
-	return ok;
 }
 
 /* Drop bookmarks/recent entries whose paths are not existing files. */
@@ -240,24 +220,24 @@ bool state_prune() {
 	return changed;
 }
 
-static void state_load_bookmarks_arr(const JsonValue *arr) {
+static void state_load_bookmarks_arr(const JsonValue* arr) {
 	g_nbookmarks = 0;
-	if (arr == NULL || json_type(arr) != JSON_ARRAY) {
+	if (arr == NULL || arr.kind() != JsonArray) {
 		return;
 	}
-	size_t i = 0;
-	size_t count = json_array_size(arr);
-	for (; i < count && g_nbookmarks < StateBookmarksMax; i++) {
-		const JsonValue *item = json_array_get(arr, i);
-		char resolved[StatePathMax] = {0};
-		if (item == NULL || json_type(item) != JSON_STRING) {
+	for (size_t i = 0; i < arr.len() && g_nbookmarks < StateBookmarksMax; i++) {
+		JsonValue* item = arr.at(i);
+		char resolved[StatePathMax] = {
+			0
+		};
+		if (item == NULL || item.kind() != JsonString) {
 			continue;
 		}
-		const char *s = json_string_value(item);
-		if (s == NULL || *s == 0) {
+		auto (s, ok) = item.as_string();
+		if (!ok || len(s) == 0) {
 			continue;
 		}
-		if (!state_resolve_into(resolved, sizeof(resolved), ranged(s, strlen(s)))) {
+		if (!state_resolve_into(resolved, sizeof(resolved), s)) {
 			continue;
 		}
 		if (!state_copy_path(g_bookmarks[g_nbookmarks], StatePathMax, resolved)) {
@@ -267,24 +247,24 @@ static void state_load_bookmarks_arr(const JsonValue *arr) {
 	}
 }
 
-static void state_load_recent_arr(const JsonValue *arr) {
+static void state_load_recent_arr(const JsonValue* arr) {
 	g_nrecent = 0;
-	if (arr == NULL || json_type(arr) != JSON_ARRAY) {
+	if (arr == NULL || arr.kind() != JsonArray) {
 		return;
 	}
-	size_t i = 0;
-	size_t count = json_array_size(arr);
-	for (; i < count && g_nrecent < StateRecentMax; i++) {
-		const JsonValue *item = json_array_get(arr, i);
-		char resolved[StatePathMax] = {0};
-		if (item == NULL || json_type(item) != JSON_STRING) {
+	for (size_t i = 0; i < arr.len() && g_nrecent < StateRecentMax; i++) {
+		JsonValue* item = arr.at(i);
+		char resolved[StatePathMax] = {
+			0
+		};
+		if (item == NULL || item.kind() != JsonString) {
 			continue;
 		}
-		const char *s = json_string_value(item);
-		if (s == NULL || *s == 0) {
+		auto (s, ok) = item.as_string();
+		if (!ok || len(s) == 0) {
 			continue;
 		}
-		if (!state_resolve_into(resolved, sizeof(resolved), ranged(s, strlen(s)))) {
+		if (!state_resolve_into(resolved, sizeof(resolved), s)) {
 			continue;
 		}
 		if (!state_copy_path(g_recent[g_nrecent], StatePathMax, resolved)) {
@@ -295,9 +275,12 @@ static void state_load_recent_arr(const JsonValue *arr) {
 }
 
 void state_load() {
-	char path[StatePathMax] = {0};
-	char[..] data = {0};
-	JsonError err = {0};
+	char path[StatePathMax] = {
+		0
+	};
+	char[..] data = {
+		0
+	};
 
 	g_nbookmarks = 0;
 	g_nrecent = 0;
@@ -312,29 +295,24 @@ void state_load() {
 		str_free(&data);
 		return;
 	}
-	JsonValue *root = json_parse_n(ptr(data), len(data), &err);
-	str_free(&data);
-	if (root == NULL || json_type(root) != JSON_OBJECT) {
-		json_free(root);
-		return;
-	}
-	{
-		size_t i = 0;
-		size_t count = json_object_size(root);
-		for (; i < count; i++) {
-			const char *key = json_object_key_at(root, i);
-			const JsonValue *val = json_object_value_at(root, i);
-			if (key == NULL || val == NULL) {
+	defer str_free(&data);
+	pool p {
+		auto (root, err) = json_parse(&p, data);
+		if (err.code != JsonOk || root.kind() != JsonObject) {
+			return;
+		}
+		for (size_t i = 0; i < root.len(); i++) {
+			auto (key, val, ok) = root.entry_at(i);
+			if (!ok || val == NULL) {
 				continue;
 			}
-			if (strcmp(key, "bookmarks") == 0) {
+			if (key.eq("bookmarks")) {
 				state_load_bookmarks_arr(val);
-			} else if (strcmp(key, "recent") == 0) {
+			} else if (key.eq("recent")) {
 				state_load_recent_arr(val);
 			}
 		}
 	}
-	json_free(root);
 	state_sort_bookmarks();
 	(void)state_prune();
 }

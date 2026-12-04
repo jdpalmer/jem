@@ -17,95 +17,105 @@ import "str";
 #include <stddef.h>
 #include <stdint.h>
 
-static const char *args_string(const JsonValue *args, const char *a, const char *b) {
-	if (args == NULL) {
+static const char* args_string([[region]] Pool* p, const JsonValue* args, const char[..] a, const char[..] b) {
+	if (p == NULL || args == NULL) {
 		return NULL;
 	}
-	if (a != NULL) {
-		const JsonValue *v = json_object_get(args, a);
-		if (v != NULL && json_type(v) == JSON_STRING) {
-			return json_string_value(v);
+	if (len(a) != 0) {
+		auto (v, found) = args.get(a);
+		if (found && v.kind() == JsonString) {
+			auto (s, ok) = v.as_string();
+			if (ok) {
+				return p.cstr(s);
+			}
 		}
 	}
-	if (b != NULL) {
-		const JsonValue *v = json_object_get(args, b);
-		if (v != NULL && json_type(v) == JSON_STRING) {
-			return json_string_value(v);
+	if (len(b) != 0) {
+		auto (v, found) = args.get(b);
+		if (found && v.kind() == JsonString) {
+			auto (s, ok) = v.as_string();
+			if (ok) {
+				return p.cstr(s);
+			}
 		}
 	}
 	return NULL;
 }
 
-static bool args_bool(const JsonValue *args, const char *key, bool *out) {
-	if (args == NULL || key == NULL || out == NULL) {
+static bool args_bool(const JsonValue* args, const char[..] key, bool* out) {
+	if (args == NULL || out == NULL) {
 		return false;
 	}
-	{
-		const JsonValue *v = json_object_get(args, key);
-		if (v == NULL || json_type(v) != JSON_BOOL) {
-			return false;
-		}
-		return json_bool_value(v, out);
+	auto (v, found) = args.get(key);
+	if (!found || v.kind() != JsonBool) {
+		return false;
 	}
+	auto (b, ok) = v.as_bool();
+	if (!ok) {
+		return false;
+	}
+	*out = b;
+	return true;
 }
 
-static bool args_line(const JsonValue *args, int *out) {
-	double n = 0;
+static bool args_line([[region]] Pool* p, const JsonValue* args, int* out) {
 	if (args == NULL || out == NULL) {
 		return false;
 	}
 	{
-		const JsonValue *v = json_object_get(args, "line");
-		if (v == NULL) {
-			v = json_object_get(args, "n");
+		JsonValue* v = NULL;
+		auto (line_v, lf) = args.get("line");
+		auto (n_v, nf) = args.get("n");
+		if (lf) {
+			v = line_v;
+		} else if (nf) {
+			v = n_v;
 		}
-		if (v != NULL && json_number_value(v, &n)) {
-			*out = (int)n;
-			return *out >= 1;
-		}
-	}
-	{
-		const char *s = args_string(args, "text", "value");
-		char buf[64] = {0};
-		int line = 0;
-		size_t i = 0;
-		if (s == NULL || *s == 0) {
-			return false;
-		}
-		snprintf(buf, sizeof(buf), "%s", s);
-		{
-			size_t blen = strlen(buf);
-			for (; i < blen; i++) {
-				char c = buf[i];
-				if (c < '0' || c > '9') {
-					return false;
-				}
-				line = line * 10 + (c - '0');
-				if (line < 1) {
-					return false;
-				}
+		if (v != NULL) {
+			auto (n, ok) = v.as_i64();
+			if (ok) {
+				*out = (int)n;
+				return *out >= 1;
 			}
 		}
-		*out = line;
-		return true;
 	}
+	const char* s = args_string(p, args, "text", "value");
+	char buf[64] = {
+		0
+	};
+	int line = 0;
+	if (s == NULL || *s == 0) {
+		return false;
+	}
+	snprintf(buf, sizeof(buf), "%s", s);
+	size_t blen = strlen(buf);
+	for (size_t i = 0; i < blen; i++) {
+		char c = buf[i];
+		if (c < '0' || c > '9') {
+			return false;
+		}
+		line = line * 10 + (c - '0');
+		if (line < 1) {
+			return false;
+		}
+	}
+	*out = line;
+	return true;
 }
 
-static Buffer *args_find_buffer(const JsonValue *args) {
-	const char *bname = args_string(args, "name", "buffer");
+static Buffer* args_find_buffer([[region]] Pool* p, const JsonValue* args) {
+	const char* bname = args_string(p, args, "name", "buffer");
 	if (bname == NULL || *bname == 0) {
 		return buffer_current();
 	}
-	{
-		Buffer *buf = buffer_find_by_name(ranged(bname, strlen(bname)));
-		if (buf == NULL) {
-			buf = buffer_find_by_label(ranged(bname, strlen(bname)));
-		}
-		return buf;
+	Buffer* buf = buffer_find_by_name(str_from_cstr(bname));
+	if (buf == NULL) {
+		buf = buffer_find_by_label(str_from_cstr(bname));
 	}
+	return buf;
 }
 
-static bool args_require_yes(const JsonValue *args, const char **err) {
+static bool args_require_yes(const JsonValue* args, const char** err) {
 	bool yes = false;
 	if (!args_bool(args, "yes", &yes) || !yes) {
 		if (err != NULL) {
@@ -118,6 +128,7 @@ static bool args_require_yes(const JsonValue *args, const char **err) {
 
 /* Returns true if this command was handled via args (ok or error in *err). */
 bool runtime_rpc_try_args(const char *name, const JsonValue *args, const char **err) {
+	pool p {
 	if (err != NULL) {
 		*err = NULL;
 	}
@@ -128,7 +139,7 @@ bool runtime_rpc_try_args(const char *name, const JsonValue *args, const char **
 		return true;
 	}
 	if (strcmp(name, "find-file") == 0) {
-		const char *path = args_string(args, "path", "text");
+		const char *path = args_string(&p, args, "path", "text");
 		char pathbuf[4096] = {0};
 		if (path == NULL || *path == 0) {
 			if (err != NULL) {
@@ -141,7 +152,7 @@ bool runtime_rpc_try_args(const char *name, const JsonValue *args, const char **
 		return true;
 	}
 	if (strcmp(name, "write-file") == 0) {
-		const char *path = args_string(args, "path", "text");
+		const char *path = args_string(&p, args, "path", "text");
 		bool yes = false;
 		bool have_yes = args_bool(args, "yes", &yes);
 		if (path == NULL || *path == 0) {
@@ -178,7 +189,7 @@ bool runtime_rpc_try_args(const char *name, const JsonValue *args, const char **
 		}
 	}
 	if (strcmp(name, "read-file") == 0) {
-		const char *path = args_string(args, "path", "text");
+		const char *path = args_string(&p, args, "path", "text");
 		char pathbuf[4096] = {0};
 		if (path == NULL || *path == 0) {
 			if (err != NULL) {
@@ -191,7 +202,7 @@ bool runtime_rpc_try_args(const char *name, const JsonValue *args, const char **
 		return true;
 	}
 	if (strcmp(name, "grep") == 0) {
-		const char *pat = args_string(args, "text", "pattern");
+		const char *pat = args_string(&p, args, "text", "pattern");
 		char buf[1024] = {0};
 		if (pat == NULL || *pat == 0) {
 			if (err != NULL) {
@@ -204,7 +215,7 @@ bool runtime_rpc_try_args(const char *name, const JsonValue *args, const char **
 		return true;
 	}
 	if (strcmp(name, "compile") == 0) {
-		const char *cmd = args_string(args, "text", "command");
+		const char *cmd = args_string(&p, args, "text", "command");
 		char buf[1024] = {0};
 		if (cmd == NULL || *cmd == 0) {
 			if (err != NULL) {
@@ -217,7 +228,7 @@ bool runtime_rpc_try_args(const char *name, const JsonValue *args, const char **
 		return true;
 	}
 	if (strcmp(name, "spawn") == 0) {
-		const char *cmd = args_string(args, "text", "command");
+		const char *cmd = args_string(&p, args, "text", "command");
 		char buf[1024] = {0};
 		if (cmd == NULL || *cmd == 0) {
 			if (err != NULL) {
@@ -231,7 +242,7 @@ bool runtime_rpc_try_args(const char *name, const JsonValue *args, const char **
 	}
 	if (strcmp(name, "goto-line") == 0) {
 		int line = 0;
-		if (!args_line(args, &line)) {
+		if (!args_line(&p, args, &line)) {
 			if (err != NULL) {
 				*err = "missing_arg:line";
 			}
@@ -245,7 +256,7 @@ bool runtime_rpc_try_args(const char *name, const JsonValue *args, const char **
 		return true;
 	}
 	if (strcmp(name, "goto-tag") == 0) {
-		const char *tag = args_string(args, "text", "name");
+		const char *tag = args_string(&p, args, "text", "name");
 		char buf[256] = {0};
 		if (tag == NULL || *tag == 0) {
 			if (err != NULL) {
@@ -258,7 +269,7 @@ bool runtime_rpc_try_args(const char *name, const JsonValue *args, const char **
 		return true;
 	}
 	if (strcmp(name, "search-forward") == 0 || strcmp(name, "search-backward") == 0) {
-		const char *pat = args_string(args, "text", "pattern");
+		const char *pat = args_string(&p, args, "text", "pattern");
 		char buf[1024] = {0};
 		if (pat == NULL || *pat == 0) {
 			if (err != NULL) {
@@ -271,7 +282,7 @@ bool runtime_rpc_try_args(const char *name, const JsonValue *args, const char **
 		return true;
 	}
 	if (strcmp(name, "switch-to-buffer") == 0) {
-		const char *bname = args_string(args, "name", "buffer");
+		const char *bname = args_string(&p, args, "name", "buffer");
 		if (bname == NULL || *bname == 0) {
 			if (err != NULL) {
 				*err = "missing_arg:name";
@@ -294,7 +305,7 @@ bool runtime_rpc_try_args(const char *name, const JsonValue *args, const char **
 		}
 	}
 	if (strcmp(name, "kill-buffer") == 0) {
-		Buffer *buf = args_find_buffer(args);
+		Buffer *buf = args_find_buffer(&p, args);
 		if (buf == NULL) {
 			if (err != NULL) {
 				*err = "buffer not found";
@@ -320,8 +331,8 @@ bool runtime_rpc_try_args(const char *name, const JsonValue *args, const char **
 		return true;
 	}
 	if (strcmp(name, "set-variable") == 0) {
-		const char *vname = args_string(args, "name", "variable");
-		const char *value = args_string(args, "value", "text");
+		const char *vname = args_string(&p, args, "name", "variable");
+		const char *value = args_string(&p, args, "value", "text");
 		char nbuf[128] = {0};
 		char vbuf[128] = {0};
 		if (vname == NULL || *vname == 0) {
@@ -434,4 +445,5 @@ bool runtime_rpc_try_args(const char *name, const JsonValue *args, const char **
 		*err = "args not supported for command";
 	}
 	return true;
+	}
 }
