@@ -1,6 +1,6 @@
 // killring — editor kill/yank policy over the system clipboard package.
-import "clipboard";
-import "str";
+#include "clipboard"
+#include "str"
 
 #include <stddef.h>
 #include <stdlib.h>

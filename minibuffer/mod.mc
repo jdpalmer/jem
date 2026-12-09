@@ -1,6 +1,6 @@
 // minibuffer — prompt editing state for Ask* flows.
-import "str";
-import "utf8";
+#include "str"
+#include "utf8"
 
 #include <stddef.h>
 #include <stdint.h>

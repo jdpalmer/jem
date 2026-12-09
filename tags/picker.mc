@@ -1,5 +1,5 @@
 // Interactive fuzzy picker for tag navigation and completion.
-import "str";
+#include "str"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -59,9 +59,7 @@ static void tag_picker_rebuild(const char *query) {
 	g_tp_match_count = 0;
 	for (; i < len(g_tp_entries.items); i++) {
 		TagEntry *entry = g_tp_entries.items[i];
-		TagPickScore candidate = {0};
 		char namebuf[TagNameMax] = {0};
-		int pos = 0;
 		if (entry == NULL || entry.name.is_empty()) {
 			continue;
 		}
@@ -72,9 +70,8 @@ static void tag_picker_rebuild(const char *query) {
 		if (!matched) {
 			continue;
 		}
-		candidate.index = i;
-		candidate.score = score;
-		pos = g_tp_match_count;
+		TagPickScore candidate = { .index = i, .score = score };
+		int pos = g_tp_match_count;
 		if (pos >= TagPickerMax) {
 			pos = TagPickerMax - 1;
 			if (!tag_picker_score_before(candidate, g_tp_matches[pos])) {
@@ -116,7 +113,6 @@ static void tag_picker_refresh() {
 			char line[TagPathMax + TagNameMax * 3 + 1024] = {0};
 			char arrow[5] = {0};
 			const char[..] signature = {0};
-			int n = 0;
 			snprintf(arrow, sizeof(arrow), "  ");
 			if (i == g_tp_selected) {
 				snprintf(arrow, sizeof(arrow), "→ ");
@@ -129,14 +125,11 @@ static void tag_picker_refresh() {
 			if (!entry.signature.is_empty()) {
 				signature = entry.signature;
 			}
-			if (g_tp_with_path) {
-				n = snprintf(line, sizeof(line), "%s%s  %s  %s:%d %s",
-					arrow, entry.name, annotation, shown_path, entry.line,
-					signature);
-			} else {
-				n = snprintf(line, sizeof(line), "%s%s  %s  :%d %s",
+			int n = g_tp_with_path ?
+				snprintf(line, sizeof(line), "%s%s  %s  %s:%d %s",
+					arrow, entry.name, annotation, shown_path, entry.line, signature) :
+				snprintf(line, sizeof(line), "%s%s  %s  :%d %s",
 					arrow, entry.name, annotation, entry.line, signature);
-			}
 			if (n < 0) {
 				n = 0;
 			}

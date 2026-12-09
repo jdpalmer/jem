@@ -38,16 +38,14 @@ static bool mode_c_top_of_function(Window *win, Buffer *buf) {
 	}
 	for (int ln = line_number; ln >= 1; ln--) {
 		Line *line = buf.line(ln);
-		char[..] v = {0};
-		size_t n = 0;
-		ptrdiff_t i = 0;
 		bool found = false;
 		if (line == NULL) {
 			continue;
 		}
-		v = line.view();
-		n = len(v);
-		for (i = (ptrdiff_t)n - 1; i >= 0; i--) {
+		char[..] v = line.view();
+		size_t n = len(v);
+		ptrdiff_t i = (ptrdiff_t)n - 1;
+		for (; i >= 0; i--) {
 			char c = v[i];
 			if (c == '}') {
 				depth++;
@@ -101,15 +99,13 @@ static bool mode_c_end_of_function(Window *win, Buffer *buf) {
 	}
 	for (int ln = line_number; ln <= nlines; ln++) {
 		Line *line = buf.line(ln);
-		char[..] v = {0};
-		size_t n = 0;
-		size_t i = 0;
 		if (line == NULL) {
 			continue;
 		}
-		v = line.view();
-		n = len(v);
-		for (i = 0; i < n; i++) {
+		char[..] v = line.view();
+		size_t n = len(v);
+		size_t i = 0;
+		for (; i < n; i++) {
 			char c = v[i];
 			if (c == '{') {
 				depth++;
@@ -192,17 +188,15 @@ static int find_def_line_number(Buffer *buf, int line_number) {
 	}
 	size_t cur_ind = line.indent_column();
 	while (line_number > 1) {
-		size_t ind = 0;
-		size_t j = 0;
 		line_number--;
 		line = buf.line(line_number);
 		if (line == NULL) {
 			continue;
 		}
 		if (!line.is_blank()) {
-			ind = line.indent_column();
+			size_t ind = line.indent_column();
 			if (ind < cur_ind) {
-				j = line.first_nonblank();
+				size_t j = line.first_nonblank();
 				if (py_keyword_at(line, j, "def") || py_keyword_at(line, j, "class")) {
 					return line_number;
 				}

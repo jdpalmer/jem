@@ -1,5 +1,5 @@
 // mode/fill.mc — fill-paragraph (reflow words to fill_col).
-import "str";
+#include "str"
 
 #include <stddef.h>
 #include <stdbool.h>
@@ -60,31 +60,27 @@ bool mode_fill_paragraph(bool f, int n) {
 
 	for (; ln <= end; ln++) {
 		Line *line = buf.line(ln);
-		char[..] v = {0};
 		size_t i = 0;
 		if (line == NULL) {
 			continue;
 		}
-		v = line.view();
+		char[..] v = line.view();
 		while (i < len(v)) {
-			size_t j = 0;
-			size_t wlen = 0;
-			size_t blob_len = 0;
 			while (i < len(v) && fill_is_space(v[i])) {
 				i++;
 			}
 			if (i >= len(v)) {
 				break;
 			}
-			j = i;
+			size_t j = i;
 			while (j < len(v) && !fill_is_space(v[j])) {
 				j++;
 			}
-			wlen = j - i;
+			size_t wlen = j - i;
 			if (word_count >= FillWordMax) {
 				return false;
 			}
-			blob_len = len(blob);
+			size_t blob_len = len(blob);
 			{
 				char *old_base = ptr(blob);
 				if (!str_reserve(&blob, blob_len + wlen + 1)) {
@@ -93,7 +89,7 @@ bool mode_fill_paragraph(bool f, int n) {
 				char *new_base = ptr(blob);
 				if (old_base != NULL && old_base != new_base) {
 					int k = 0;
-					for (k = 0; k < word_count; k++) {
+					for (; k < word_count; k++) {
 						words[k] = new_base + (words[k] - old_base);
 					}
 				}
@@ -171,9 +167,9 @@ bool mode_fill_paragraph(bool f, int n) {
 		return false;
 	}
 	if (len(old) != 0) {
-		buffer_undo.record_edit(UndoDelete, begin.line, begin.offset, ptr(old), len(old));
+		buffer_undo.record_edit(UndoDelete, begin, ptr(old), len(old));
 	}
-	buffer_undo.record_edit(UndoInsert, begin.line, begin.offset, ptr(out), len(out));
+	buffer_undo.record_edit(UndoInsert, begin, ptr(out), len(out));
 	buffer_undo.end_command();
 	return true;
 }

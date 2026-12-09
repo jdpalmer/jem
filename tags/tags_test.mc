@@ -1,6 +1,6 @@
-import "tags";
-import "buffer";
-import "str";
+#include "tags"
+#include "buffer"
+#include "str"
 
 #include <stdbool.h>
 #include <stddef.h>

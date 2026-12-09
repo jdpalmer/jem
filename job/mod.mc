@@ -1,14 +1,14 @@
 // job — background compile/grep via os.Cmd + Poll (non-blocking main loop).
-import "buffer";
-import "display";
-import "window";
-import "markring";
-import "file";
-import "fs";
-import "os";
-import "path";
-import "str";
-import "syntax";
+#include "buffer"
+#include "display"
+#include "window"
+#include "markring"
+#include "file"
+#include "fs"
+#include "os"
+#include "path"
+#include "str"
+#include "syntax"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -370,14 +370,11 @@ static int job_fill_grep(Buffer *buf, char *raw, size_t n, char *pattern, bool t
 	const char[..] rv = ranged(raw != NULL ? raw : "", n);
 	while (off < n) {
 		size_t start = off;
-		size_t len_line = 0;
-		Line *ln = NULL;
-		char *raw_line = NULL;
 
 		while (off < n && rv[off] != '\n') {
 			off++;
 		}
-		len_line = off - start;
+		size_t len_line = off - start;
 		if (off < n && rv[off] == '\n') {
 			off++;
 		}
@@ -392,7 +389,7 @@ static int job_fill_grep(Buffer *buf, char *raw, size_t n, char *pattern, bool t
 		if (len_line > 0 && linebuf[len_line - 1] == '\r') {
 			linebuf[len_line - 1] = 0;
 		}
-		raw_line = linebuf;
+		char *raw_line = linebuf;
 		if (!job_parse_colon_hit(raw_line, path, sizeof(path), &hit_line, &hit_col, &msg_off)) {
 			continue;
 		}
@@ -437,15 +434,15 @@ static int job_fill_grep(Buffer *buf, char *raw, size_t n, char *pattern, bool t
 				memcpy(out + prefix, msg, mlen);
 				out[prefix + mlen] = 0;
 			}
-			ln = buf.append_line(ranged(out, strlen(out)));
+			Line *ln = buf.append_line(ranged(out, strlen(out)));
 			if (ln == NULL) {
 				return -1;
 			}
+			if (!job_abs_path(abs, sizeof(abs), path)) {
+				snprintf(abs, sizeof(abs), "%s", path);
+			}
+			ln.metadata = job_loc_alloc(abs, hit_line, hit_col);
 		}
-		if (!job_abs_path(abs, sizeof(abs), path)) {
-			snprintf(abs, sizeof(abs), "%s", path);
-		}
-		ln.metadata = job_loc_alloc(abs, hit_line, hit_col);
 		last_line = hit_line;
 		have_last = true;
 		match_count++;
@@ -525,8 +522,6 @@ static int job_fill_compile(Buffer *buf, char *raw, size_t n, char *command, int
 	const char[..] rv = ranged(raw != NULL ? raw : "", n);
 	while (off <= n) {
 		size_t start = off;
-		size_t len_line = 0;
-		Line *ln = NULL;
 
 		if (off == n) {
 			break;
@@ -534,7 +529,7 @@ static int job_fill_compile(Buffer *buf, char *raw, size_t n, char *command, int
 		while (off < n && rv[off] != '\n') {
 			off++;
 		}
-		len_line = off - start;
+		size_t len_line = off - start;
 		if (off < n && rv[off] == '\n') {
 			off++;
 		}
@@ -547,7 +542,7 @@ static int job_fill_compile(Buffer *buf, char *raw, size_t n, char *command, int
 			linebuf[len_line - 1] = 0;
 			len_line--;
 		}
-		ln = buf.append_line(ranged(linebuf, strlen(linebuf)));
+		Line *ln = buf.append_line(ranged(linebuf, strlen(linebuf)));
 		if (ln == NULL) {
 			return -1;
 		}
@@ -1028,7 +1023,7 @@ void job_poll() {
 		auto (ready, ok) = drain.wait(0);
 		if (ok && ready > 0) {
 			int i = 0;
-			for (i = 0; i < drain.ready_count(); i++) {
+			for (; i < drain.ready_count(); i++) {
 				auto (file, events) = drain.ready_file(i);
 				(void)events;
 				if (job_read_ready(file)) {

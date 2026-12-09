@@ -97,16 +97,12 @@ static bool mode_uncomment_lines(Window *win, Buffer *buf, const char[..] prefix
 			Line *line = buf.line(line_num);
 			size_t pos = 0;
 			size_t end = 0;
-			Location begin = {0};
-			Location finish = {0};
-			size_t old_len = 0;
-			char[..] old = {0};
 			if (line == NULL || !line_has_comment_prefix(line, prefix)) {
 				continue;
 			}
 			comment_prefix_span(line, prefix, &pos, &end);
-			old_len = end - pos;
-			old = p.alloc(char, old_len + 1);
+			size_t old_len = end - pos;
+			char[..] old = p.alloc(char, old_len + 1);
 			if (ptr(old) == NULL) {
 				win.set_cursor(saved_cursor);
 				win.mark = saved_mark;
@@ -115,17 +111,15 @@ static bool mode_uncomment_lines(Window *win, Buffer *buf, const char[..] prefix
 			}
 			copy(old[0 .. old_len], line.data[pos .. pos + old_len]);
 			old[old_len] = 0;
-			begin.line = line_num;
-			begin.offset = pos;
-			finish.line = line_num;
-			finish.offset = end;
+			Location begin = { .line = line_num, .offset = pos };
+			Location finish = { .line = line_num, .offset = end };
 			if (!win.set_text(begin, finish, "", 0)) {
 				win.set_cursor(saved_cursor);
 				win.mark = saved_mark;
 				buffer_undo.end_command();
 				return false;
 			}
-			buffer_undo.record_edit(UndoDelete, line_num, pos, ptr(old), old_len);
+			buffer_undo.record_edit(UndoDelete, begin, ptr(old), old_len);
 			adjust_loc_for_delete(&saved_cursor, line_num, pos, end);
 			adjust_loc_for_delete(&saved_mark, line_num, pos, end);
 		}
@@ -158,21 +152,18 @@ static bool mode_comment_lines(Window *win, Buffer *buf, const char[..] prefix,
 	buffer_undo.begin_command(buf, win.cursor);
 	for (; line_num <= end_line; line_num++) {
 		Line *line = buf.line(line_num);
-		size_t pos = 0;
-		Location at = {0};
 		if (line == NULL) {
 			continue;
 		}
-		pos = line.first_nonblank();
-		at.line = line_num;
-		at.offset = pos;
+		size_t pos = line.first_nonblank();
+		Location at = { .line = line_num, .offset = pos };
 		if (!win.set_text(at, at, ins, ins_len)) {
 			win.set_cursor(saved_cursor);
 			win.mark = saved_mark;
 			buffer_undo.end_command();
 			return false;
 		}
-		buffer_undo.record_edit(UndoInsert, line_num, pos, ins, ins_len);
+		buffer_undo.record_edit(UndoInsert, at, ins, ins_len);
 		adjust_loc_for_insert(&saved_cursor, line_num, pos, ins_len);
 		adjust_loc_for_insert(&saved_mark, line_num, pos, ins_len);
 	}

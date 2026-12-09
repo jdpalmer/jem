@@ -1,8 +1,9 @@
 // Local project-tag details and source-comment extraction.
-import "buffer";
-import "window";
-import "mode";
-import "str";
+#include "buffer"
+#include "window"
+#include "mode"
+#include "str"
+
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -314,12 +315,8 @@ static void tag_detail_format_signature(char *dst, size_t cap,
 				line++;
 			}
 			if (*line != 0) {
-				int wrote = 0;
-				if (used == 0) {
-					wrote = snprintf(dst + used, cap - used, "    %s", line);
-				} else {
-					wrote = snprintf(dst + used, cap - used, "\n    %s", line);
-				}
+				const char *prefix = used == 0 ? "    " : "\n    ";
+				int wrote = snprintf(dst + used, cap - used, "%s%s", prefix, line);
 				if (wrote < 0 || wrote >= (int)(cap - used)) {
 					return;
 				}

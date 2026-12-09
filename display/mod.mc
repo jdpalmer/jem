@@ -1,15 +1,15 @@
 // display — redisplay, modeline, Solarized dark theme.
-import "buffer";
-import "window";
-import "term";
-import "syntax";
-import "minibuffer";
-import "mode";
-import "markring";
-import "str";
-import "os";
-import "path";
-import "utf8";
+#include "buffer"
+#include "window"
+#include "term"
+#include "syntax"
+#include "minibuffer"
+#include "mode"
+#include "markring"
+#include "str"
+#include "os"
+#include "path"
+#include "utf8"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -516,10 +516,7 @@ void paint_line_text(Window *win, int screen_row, int buf_line, SelState *sel) {
 
 	while (i < line_len) {
 		auto (r, sz) = v.decode_rune(i);
-		int w = 0;
 		TextStyle st = def;
-		int c = 0;
-		int scol = 0;
 		if (sz == 0) {
 			break;
 		}
@@ -537,18 +534,11 @@ void paint_line_text(Window *win, int screen_row, int buf_line, SelState *sel) {
 		if (sel_start >= 0 && i >= (size_t)sel_start && i < sel_end) {
 			st = selection_style(st);
 		}
-		if (r == '\t') {
-			w = 8 - (dcol % 8);
-			if (w <= 0) {
-				w = 8;
-			}
-		} else {
-			w = utf8_rune_width(r);
-			if (w <= 0) {
-				w = 1;
-			}
+		int w = r == '\t' ? 8 - (dcol % 8) : utf8_rune_width(r);
+		if (w <= 0) {
+			w = r == '\t' ? 8 : 1;
 		}
-		scol = gutter + (dcol - h_scroll);
+		int scol = gutter + (dcol - h_scroll);
 		if (dcol >= h_scroll && scol >= cols) {
 			if (cols > 0) {
 				put_rune(&g_screen, screen_row, cols - 1, (uint32_t)'$', def);
@@ -556,7 +546,7 @@ void paint_line_text(Window *win, int screen_row, int buf_line, SelState *sel) {
 			break;
 		}
 		if (r == '\t') {
-			for (c = 0; c < w; c++) {
+			for (int c = 0; c < w; c++) {
 				paint_content_cell(screen_row, dcol + c, h_scroll, gutter, (uint32_t)' ', st);
 			}
 		} else {
@@ -567,7 +557,7 @@ void paint_line_text(Window *win, int screen_row, int buf_line, SelState *sel) {
 				paint_ch = (uint32_t)'?';
 			}
 			paint_content_cell(screen_row, dcol, h_scroll, gutter, paint_ch, st);
-			for (c = 1; c < w; c++) {
+			for (int c = 1; c < w; c++) {
 				paint_content_cell(screen_row, dcol + c, h_scroll, gutter, 0, st);
 			}
 		}
@@ -619,17 +609,15 @@ static void screen_write_span(int row, int from, int to) {
 	int i = from;
 	for (; i < to; i++) {
 		DispCell *c = cell_at(&g_screen, row, i);
-		uint32_t ch = 0;
 		char tmp[4] = {0};
-		int sz = 0;
 		if (c == NULL || c.ch == 0) {
 			continue;
 		}
-		ch = c.ch;
+		uint32_t ch = c.ch;
 		if (ch < 32 || (ch >= 0x7F && ch < 0xA0)) {
 			ch = (uint32_t)'?';
 		}
-		sz = (int)utf8_encode_rune(ch, ranged(tmp, 4));
+		int sz = (int)utf8_encode_rune(ch, ranged(tmp, 4));
 		if (sz == 0) {
 			continue;
 		}
@@ -661,11 +649,9 @@ static void row_emit_diffs(int row, int from, int to) {
 		to = cols;
 	}
 	while (k < to) {
-		DispCell *a = {0};
-		DispCell *b = {0};
 		while (k < to) {
-			a = cell_at(&g_screen, row, k);
-			b = cell_at(&g_prev, row, k);
+			DispCell *a = cell_at(&g_screen, row, k);
+			DispCell *b = cell_at(&g_prev, row, k);
 			if (a == NULL || b == NULL) {
 				break;
 			}
@@ -679,19 +665,17 @@ static void row_emit_diffs(int row, int from, int to) {
 		}
 		term_move(row, k);
 		while (k < to) {
-			TextStyle style = {0};
-			int run = 0;
-			a = cell_at(&g_screen, row, k);
-			b = cell_at(&g_prev, row, k);
+			DispCell *a = cell_at(&g_screen, row, k);
+			DispCell *b = cell_at(&g_prev, row, k);
 			if (a == NULL || b == NULL) {
 				break;
 			}
 			if (a.ch == b.ch && text_style_eq(a.style, b.style)) {
 				break;
 			}
-			style = a.style;
+			TextStyle style = a.style;
 			emit_sgr_cached(style);
-			run = k;
+			int run = k;
 			while (run < to) {
 				DispCell *ra = cell_at(&g_screen, row, run);
 				DispCell *rb = cell_at(&g_prev, row, run);
@@ -1199,14 +1183,13 @@ void display_update() {
 		size_t wi = 0;
 		for (; wi < window_active.count; wi++) {
 			Window *win = window_active.windows[wi];
-			int old_top = 0;
 			if (win == NULL || win.buffer == NULL) {
 				continue;
 			}
 			if (!win.should_redraw && !win.did_move && !win.did_edit && !win.should_update_mode_line) {
 				continue;
 			}
-			old_top = win.top_line;
+			int old_top = win.top_line;
 			win.ensure_visible();
 			adjust_hscroll(win);
 			/* Region / search overlays need a full body paint each tick. */

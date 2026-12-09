@@ -86,7 +86,7 @@ bool cmd_insert_date(bool f, int n) {
 		buffer_undo.end_command();
 		return false;
 	}
-	buffer_undo.record_edit(UndoInsert, at.line, at.offset, date, strlen(date));
+	buffer_undo.record_edit(UndoInsert, at, date, strlen(date));
 	buffer_undo.end_command();
 	return true;
 }

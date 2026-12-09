@@ -1,7 +1,7 @@
 // search — incremental search and query-replace (literal + regex).
-import "buffer";
-import "window";
-import "regex";
+#include "buffer"
+#include "window"
+#include "regex"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -151,11 +151,10 @@ static bool search_from(Buffer *buf, Location from, bool forward, char *needle, 
 		while (line_n >= 1) {
 			Line *line = buf.line(line_n);
 			size_t lim = 0;
-			size_t off = 0;
 			if (line != NULL) {
 				lim = line.byte_len();
 			}
-			off = lim;
+			size_t off = lim;
 			if (line_n == from.line) {
 				off = from.offset;
 			}
@@ -224,7 +223,7 @@ static size_t bytes_to_buffer_end(Buffer *buf, Location start) {
 	return size;
 }
 
-static char *buffer_slice_from(Buffer *buf, Location start, size_t *out_len) {
+[[provides]] static char *buffer_slice_from(Buffer *buf, Location start, size_t *out_len) {
 	size_t used = 0;
 	if (buf == NULL || out_len == NULL) {
 		return NULL;
@@ -240,14 +239,13 @@ static char *buffer_slice_from(Buffer *buf, Location start, size_t *out_len) {
 	while (line_number <= nlines) {
 		Line *lp = buf.line(line_number);
 		size_t line_len = 0;
-		size_t chunk = 0;
 		if (lp != NULL) {
 			line_len = lp.byte_len();
 		}
 		if (offset > line_len) {
 			offset = line_len;
 		}
-		chunk = line_len - offset;
+		size_t chunk = line_len - offset;
 		if (chunk > 0 && lp != NULL) {
 			memcpy(text + used, ptr(lp.data) + offset, chunk);
 			used = used + chunk;
@@ -274,12 +272,11 @@ static Location location_advance_bytes(Buffer *buf, Location loc, size_t bytes) 
 	}
 	int nlines = buf.line_count_i();
 	while (bytes > 0) {
-		Line *lp = NULL;
 		size_t line_len = 0;
 		if (loc.line > nlines) {
 			break;
 		}
-		lp = buf.line(loc.line);
+		Line *lp = buf.line(loc.line);
 		if (lp != NULL) {
 			line_len = lp.byte_len();
 		}
@@ -379,8 +376,7 @@ static int find_prev_regex_match_from(Buffer *buf, Location limit, char *pattern
 	for (;;) {
 		Location cand_begin = {0};
 		Location cand_end = {0};
-		int found = 0;
-		found = find_next_regex_match_from(buf, scan, pattern, &cand_begin, &cand_end);
+		int found = find_next_regex_match_from(buf, scan, pattern, &cand_begin, &cand_end);
 		if (found < 0) {
 			free(best_text);
 			search_clear_re_slice();
@@ -484,12 +480,11 @@ static void search_collect_visible_spans_literal(Window *win) {
 	}
 	for (; line_n <= bot && n < (int)SearchSpanMax; line_n++) {
 		Line *line = win.buffer.line(line_n);
-		size_t lim = 0;
 		size_t off = 0;
 		if (line == NULL) {
 			continue;
 		}
-		lim = line.byte_len();
+		size_t lim = line.byte_len();
 		while (g_search.needle_len <= lim && off <= lim - g_search.needle_len &&
 			n < (int)SearchSpanMax) {
 			if (line_match_at(line, off, g_search.needle, g_search.needle_len)) {
@@ -529,14 +524,11 @@ static void search_collect_visible_spans_regex(Window *win) {
 	pool p {
 		for (; line_n <= bot && n < (int)SearchSpanMax; line_n++) {
 			Line *line = win.buffer.line(line_n);
-			size_t lim = 0;
-			size_t cursor = 0;
-			char[..] text = {0};
 			if (line == NULL) {
 				continue;
 			}
-			lim = line.byte_len();
-			text = p.alloc(char, lim + 1);
+			size_t lim = line.byte_len();
+			char[..] text = p.alloc(char, lim + 1);
 			if (ptr(text) == NULL) {
 				continue;
 			}
@@ -544,18 +536,10 @@ static void search_collect_visible_spans_regex(Window *win) {
 				copy(text[0 .. lim], line.data[0 .. lim]);
 			}
 			text[lim] = 0;
-			cursor = 0;
+			size_t cursor = 0;
 			while (cursor <= lim && n < (int)SearchSpanMax) {
-				size_t moff = 0;
-				size_t mlen = 0;
-				ReStatus st = ReNone;
-				{
-					auto (rst, roff, rlen) = re_find(ranged(g_search.needle, g_search.needle_len),
-						text[cursor..lim]);
-					st = rst;
-					moff = roff;
-					mlen = rlen;
-				}
+				auto (st, moff, mlen) = re_find(ranged(g_search.needle, g_search.needle_len),
+					text[cursor..lim]);
 				if (st == ReInvalid) {
 					window_clear_search_spans(win);
 					return;
@@ -771,9 +755,8 @@ static size_t expand_regex_replacement_size(char *repl, ReCapture[..] caps) {
 	const char[..] rv = ranged(repl, strlen(repl));
 	for (; i < len(rv); i++) {
 		if (rv[i] == '\\' && i + 1 < len(rv)) {
-			char esc = 0;
 			i++;
-			esc = rv[i];
+			char esc = rv[i];
 			if (esc >= '0' && esc <= '9') {
 				size_t idx = esc - '0';
 				if (idx < len(caps)) {
@@ -801,9 +784,8 @@ static void expand_regex_replacement_into(char *repl, char *match_text, ReCaptur
 	const char[..] rv = ranged(repl, strlen(repl));
 	for (; i < len(rv); i++) {
 		if (rv[i] == '\\' && i + 1 < len(rv)) {
-			char esc = 0;
 			i++;
-			esc = rv[i];
+			char esc = rv[i];
 			if (esc >= '0' && esc <= '9') {
 				size_t idx = esc - '0';
 				if (idx < len(caps)) {
@@ -884,8 +866,8 @@ bool search_replace_one() {
 			buffer_undo.end_command();
 			return false;
 		}
-		buffer_undo.record_edit(UndoDelete, begin.line, begin.offset, ptr(old), old_len);
-		buffer_undo.record_edit(UndoInsert, begin.line, begin.offset, repl, repl_len);
+		buffer_undo.record_edit(UndoDelete, begin, ptr(old), old_len);
+		buffer_undo.record_edit(UndoInsert, begin, repl, repl_len);
 		buffer_undo.end_command();
 		search_clear_re_slice();
 		if (!g_search.forward) {
@@ -1059,14 +1041,12 @@ bool search_plain_find(bool forward) {
 	}
 	for (i = 1; i < nbuf; i++) {
 		Buffer *buf = buffer_all[(origin_idx + (int)i) % (int)nbuf];
-		Location start = {0};
 		if (buf == NULL || buf == origin) {
 			continue;
 		}
 		win = window_current();
 		if (forward) {
-			start.line = 1;
-			start.offset = 0;
+			Location start = { .line = 1, .offset = 0 };
 			window_switch_buffer(buf);
 			win = window_current();
 			if (win == NULL) {
@@ -1074,19 +1054,16 @@ bool search_plain_find(bool forward) {
 			}
 			win.set_cursor(start);
 		} else {
-			Line *last = NULL;
 			window_switch_buffer(buf);
 			win = window_current();
 			if (win == NULL) {
 				continue;
 			}
+			Location start = { .line = 1, .offset = 0 };
 			if (buf.line_count_i() >= 1) {
-				last = buf.line(buf.line_count_i());
+				Line *last = buf.line(buf.line_count_i());
 				start.line = buf.line_count_i();
 				start.offset = last != NULL ? last.byte_len() : 0;
-			} else {
-				start.line = 1;
-				start.offset = 0;
 			}
 			win.set_cursor(start);
 		}

@@ -1,6 +1,6 @@
 // Bounded JSON object parser for one Universal Ctags NDJSON record.
-import "str";
-import "utf8";
+#include "str"
+#include "utf8"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -388,7 +388,6 @@ int tag_json_parse_line(char *line, TagJsonFields *out) {
 	if (*c.p != '}') {
 		for (;;) {
 			char[..] key = {0};
-			char[..] *slot = NULL;
 			if (!tag_json_string(&c, &key)) {
 				tag_json_fields_free(&f);
 				return TagJsonMalformed;
@@ -401,7 +400,7 @@ int tag_json_parse_line(char *line, TagJsonFields *out) {
 			}
 			c.p++;
 			tag_json_ws(&c);
-			slot = tag_json_field_slot(&f, key);
+			char[..] *slot = tag_json_field_slot(&f, key);
 			if (key.eq("line")) {
 				int value = 0;
 				bool valid = false;
@@ -419,13 +418,12 @@ int tag_json_parse_line(char *line, TagJsonFields *out) {
 			} else if (slot != NULL) {
 				if (*c.p == '"') {
 					char[..] value = {0};
-					char[..] old = {0};
 					if (!tag_json_string(&c, &value)) {
 						str_free(&key);
 						tag_json_fields_free(&f);
 						return TagJsonMalformed;
 					}
-					old = *slot;
+					char[..] old = *slot;
 					*slot = value;
 					str_free(&old);
 				} else {

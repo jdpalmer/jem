@@ -1,5 +1,5 @@
 // jem — %C port of the jem text editor.
-import "runtime";
+#include "runtime"
 
 int main(const char[..][..] args) {
 	runtime_run(args);

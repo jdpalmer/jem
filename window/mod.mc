@@ -1,7 +1,7 @@
 // window — viewports, cursor motion, splits.
-import "buffer";
-import "term";
-import "utf8";
+#include "buffer"
+#include "term"
+#include "utf8"
 
 #include <stddef.h>
 #include <stdint.h>

@@ -1,8 +1,8 @@
 // runtime/config.mc — ~/.jem.json variables + keybindings (jem.go/runtime/config.go).
 // JSON DOM via the top-level json package (jem.c util_json).
-import "json";
-import "os";
-import "str";
+#include "json"
+#include "os"
+#include "str"
 
 #include <ctype.h>
 #include <stdbool.h>
@@ -169,7 +169,7 @@ static void config_apply_var_text(const char *key, const char *text) {
 	}
 }
 
-static void config_apply_var_value([[region]] Pool* p, const char* key, const JsonValue* value) {
+static void config_apply_var_value(Pool* p, const char* key, const JsonValue* value) {
 	char numbuf[64] = {
 		0
 	};
@@ -195,7 +195,7 @@ static void config_apply_var_value([[region]] Pool* p, const char* key, const Js
 	}
 }
 
-static void config_apply_keybindings_obj([[region]] Pool* p, const JsonValue* keybindings) {
+static void config_apply_keybindings_obj(Pool* p, const JsonValue* keybindings) {
 	if (keybindings == NULL) {
 		return;
 	}

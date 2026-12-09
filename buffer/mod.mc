@@ -1,7 +1,7 @@
 // buffer — document model, line storage, undo.
-import "syntax";
-import "str";
-import "utf8";
+#include "syntax"
+#include "str"
+#include "utf8"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -81,8 +81,7 @@ enum UndoKind {
 
 struct UndoRecord {
 	UndoKind kind;
-	int line_num;
-	size_t offset;
+	Location begin;
 	Location end;
 	char[..] text; /* owned heap */
 };
@@ -501,7 +500,7 @@ void (UndoHistory *h).end_command() {
 	h.count++;
 }
 
-void (UndoHistory *h).record_edit(UndoKind kind, int line_num, size_t offset, const char *text, size_t n) {
+void (UndoHistory *h).record_edit(UndoKind kind, Location begin, const char *text, size_t n) {
 	if (h.is_replaying) {
 		return;
 	}
@@ -520,10 +519,8 @@ void (UndoHistory *h).record_edit(UndoKind kind, int line_num, size_t offset, co
 		cap(h.pending.records));
 	UndoRecord *r = &h.pending.records[nrec];
 	r.kind = kind;
-	r.line_num = line_num;
-	r.offset = offset;
-	r.end.line = line_num;
-	r.end.offset = offset;
+	r.begin = begin;
+	r.end = begin;
 	{
 		const char[..] bytes = ranged(text != NULL ? text : "", n);
 		if (kind == UndoInsert) {
@@ -555,16 +552,13 @@ bool (UndoHistory *h).undo_once(Location *cursor_out, Buffer **buffer_out) {
 	h.is_replaying = true;
 	for (int i = (int)len(g.records) - 1; i >= 0; i--) {
 		UndoRecord *r = &g.records[i];
-		Location at = {0};
-		at.line = r.line_num;
-		at.offset = r.offset;
 		if (buf == NULL) {
 			continue;
 		}
 		if (r.kind == UndoInsert) {
-			buf.delete_range(at, r.end);
+			buf.delete_range(r.begin, r.end);
 		} else {
-			buf.insert_text(at, ptr(r.text), len(r.text), NULL);
+			buf.insert_text(r.begin, ptr(r.text), len(r.text), NULL);
 		}
 	}
 	h.is_replaying = false;
@@ -592,9 +586,8 @@ void (UndoHistory *h).forget_buffer(Buffer *buf) {
 	}
 	while (i < (int)h.count) {
 		if (h.groups[i].buffer == buf) {
-			int j = 0;
 			undo_group_reset(&h.groups[i]);
-			for (j = i; j + 1 < (int)h.count; j++) {
+			for (int j = i; j + 1 < (int)h.count; j++) {
 				h.groups[j] = h.groups[j + 1];
 			}
 			memset(&h.groups[h.count - 1], 0, sizeof(UndoGroup));
@@ -808,8 +801,7 @@ bool (Buffer *buf).replace_raw(Location begin, Location end, const char *new_tex
 	for (; i <= len(rebuilt); i++) {
 		if (i == len(rebuilt) || rebuilt[i] == '\n') {
 			if (!make_line(&new_lines[out], buf, rebuilt[part_start..i])) {
-				size_t j = 0;
-				for (j = keep_before; j < out; j++) {
+				for (size_t j = keep_before; j < out; j++) {
 					line_free(&new_lines[j]);
 				}
 				free(new_lines_raw);
@@ -931,26 +923,20 @@ bool (Buffer *buf).replace_raw(Location begin, Location end, const char *new_tex
 	/* Copy start line tail + interior + final segment (no trailing nl after last when EOF). */
 	for (; ln <= last_real; ln++) {
 		Line *line = buf.line(ln);
-		size_t from = 0;
-		size_t to = 0;
 		if (line == NULL) {
 			continue;
 		}
+		size_t from = ln == begin.line ? begin.offset : 0;
+		size_t to = line.byte_len();
 		if (ln == begin.line) {
-			from = begin.offset;
 			if (from > line.byte_len()) {
 				from = line.byte_len();
 			}
-			to = line.byte_len();
 		} else if (ln == last_real && !end_is_eof) {
-			from = 0;
 			to = end.offset;
 			if (to > line.byte_len()) {
 				to = line.byte_len();
 			}
-		} else {
-			from = 0;
-			to = line.byte_len();
 		}
 		if (ln > begin.line) {
 			if (!str_append_byte(&out, '\n')) {
@@ -1052,7 +1038,7 @@ bool (Buffer *buf).load_bytes(const char *data, size_t n, EolMode eol) {
 			buf.lines = ranged(ptr(buf.lines), line_i + 1, cap(buf.lines));
 			if (!make_line(&buf.lines[line_i], buf, bytes[start..end])) {
 				size_t j = 0;
-				for (j = 0; j < line_i; j++) {
+				for (; j < line_i; j++) {
 					line_free(&buf.lines[j]);
 				}
 				free(ptr(buf.lines));

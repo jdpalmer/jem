@@ -1,10 +1,10 @@
 // job/spawn.mc — foreground shell handoff (jem.c cmd_spawn.c / jem.go tools/spawn.go).
-import "term";
-import "display";
-import "window";
-import "os";
-import "str";
-import "tty";
+#include "term"
+#include "display"
+#include "window"
+#include "os"
+#include "str"
+#include "tty"
 
 #include <stdio.h>
 #include <stdlib.h>

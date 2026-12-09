@@ -1,9 +1,9 @@
 // runtime/state.mc — ~/.jem-state.json bookmarks + recent files.
-import "json";
-import "os";
-import "fs";
-import "file";
-import "str";
+#include "json"
+#include "os"
+#include "fs"
+#include "file"
+#include "str"
 
 #include <stdbool.h>
 #include <stddef.h>

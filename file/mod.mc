@@ -1,12 +1,12 @@
 // file — load and save buffers from the filesystem.
-import "buffer";
-import "mode";
-import "display";
-import "window";
-import "fs";
-import "os";
-import "path";
-import "str";
+#include "buffer"
+#include "mode"
+#include "display"
+#include "window"
+#include "fs"
+#include "os"
+#include "path"
+#include "str"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -620,7 +620,6 @@ bool file_complete_path(char *buf, size_t cap) {
 	for (;;) {
 		auto (namev, nok) = d.next();
 		char name[FilePathMax] = {0};
-		size_t nl = 0;
 		if (!nok) {
 			d.close();
 			return false;
@@ -628,7 +627,7 @@ bool file_complete_path(char *buf, size_t cap) {
 		if (len(namev) == 0) {
 			break;
 		}
-		nl = len(namev);
+		size_t nl = len(namev);
 		if (nl >= sizeof(name)) {
 			nl = sizeof(name) - 1;
 		}

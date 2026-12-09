@@ -1,9 +1,9 @@
 // runtime/rpc_hooks.mc - control-plane query hooks (command.list, buffer.*).
-import "rpc";
-import "json";
-import "buffer";
-import "window";
-import "str";
+#include "rpc"
+#include "json"
+#include "buffer"
+#include "window"
+#include "str"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,7 +12,7 @@ import "str";
 #include <stddef.h>
 #include <stdint.h>
 
-static JsonValue* hook_json_i64([[region]] Pool* p, int64_t n) {
+static JsonValue* hook_json_i64(Pool* p, int64_t n) {
 	char buf[32] = {
 		0
 	};
@@ -31,7 +31,7 @@ static JsonValue* hook_json_i64([[region]] Pool* p, int64_t n) {
 	return json_number(p, ranged(w, (size_t)(buf + sizeof(buf) - 1 - w)));
 }
 
-static JsonValue* rpc_hook_command_list([[region]] Pool* p, const char** err) {
+static JsonValue* rpc_hook_command_list(Pool* p, const char** err) {
 	JsonValue* arr = json_array(p);
 	if (arr == NULL) {
 		if (err != NULL) {
@@ -69,7 +69,7 @@ static JsonValue* rpc_hook_command_list([[region]] Pool* p, const char** err) {
 	return arr;
 }
 
-static JsonValue* rpc_buffer_json([[region]] Pool* p, Buffer* buf, bool detail) {
+static JsonValue* rpc_buffer_json(Pool* p, Buffer* buf, bool detail) {
 	if (buf == NULL) {
 		return json_null(p);
 	}
@@ -110,7 +110,7 @@ static JsonValue* rpc_buffer_json([[region]] Pool* p, Buffer* buf, bool detail) 
 	return obj;
 }
 
-static JsonValue* rpc_hook_buffer_list([[region]] Pool* p, const char** err) {
+static JsonValue* rpc_hook_buffer_list(Pool* p, const char** err) {
 	JsonValue* arr = json_array(p);
 	if (arr == NULL) {
 		if (err != NULL) {
@@ -130,7 +130,7 @@ static JsonValue* rpc_hook_buffer_list([[region]] Pool* p, const char** err) {
 	return arr;
 }
 
-static JsonValue* rpc_hook_dispatch([[region]] Pool* p, const char* method, const JsonValue* params, const char** err) {
+static JsonValue* rpc_hook_dispatch(Pool* p, const char* method, const JsonValue* params, const char** err) {
 	(void)params;
 	if (err != NULL) {
 		*err = NULL;

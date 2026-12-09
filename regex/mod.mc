@@ -391,13 +391,12 @@ static ssize_t re_search_compiled(ReToken[..] pattern, const char[..] text,
 		return 0;
 	}
 	while (len(rest) > 0) {
-		size_t i = 0;
 		re_caps_clear(groups);
 		if (re_match_at(pattern, rest, matchlength, groups)) {
 			if (len(groups) > 0) {
 				groups[0].start = idx;
 				groups[0].length = *matchlength;
-				for (i = 1; i < len(groups); i++) {
+				for (size_t i = 1; i < len(groups); i++) {
 					if (groups[i].start >= 0) {
 						groups[i].start = groups[i].start + idx;
 					}

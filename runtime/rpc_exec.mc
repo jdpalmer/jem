@@ -1,14 +1,14 @@
 // runtime/rpc_exec.mc - args-first command.run helpers (non-interactive).
-import "rpc";
-import "json";
-import "buffer";
-import "window";
-import "file";
-import "fs";
-import "job";
-import "tags";
-import "display";
-import "str";
+#include "rpc"
+#include "json"
+#include "buffer"
+#include "window"
+#include "file"
+#include "fs"
+#include "job"
+#include "tags"
+#include "display"
+#include "str"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,7 +17,7 @@ import "str";
 #include <stddef.h>
 #include <stdint.h>
 
-static const char* args_string([[region]] Pool* p, const JsonValue* args, const char[..] a, const char[..] b) {
+static const char* args_string(Pool* p, const JsonValue* args, const char[..] a, const char[..] b) {
 	if (p == NULL || args == NULL) {
 		return NULL;
 	}
@@ -58,7 +58,7 @@ static bool args_bool(const JsonValue* args, const char[..] key, bool* out) {
 	return true;
 }
 
-static bool args_line([[region]] Pool* p, const JsonValue* args, int* out) {
+static bool args_line(Pool* p, const JsonValue* args, int* out) {
 	if (args == NULL || out == NULL) {
 		return false;
 	}
@@ -103,7 +103,7 @@ static bool args_line([[region]] Pool* p, const JsonValue* args, int* out) {
 	return true;
 }
 
-static Buffer* args_find_buffer([[region]] Pool* p, const JsonValue* args) {
+static Buffer* args_find_buffer(Pool* p, const JsonValue* args) {
 	const char* bname = args_string(p, args, "name", "buffer");
 	if (bname == NULL || *bname == 0) {
 		return buffer_current();

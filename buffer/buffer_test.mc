@@ -25,7 +25,7 @@ static void test_multiline_insert_undo() {
 	at.line = 1;
 	history.begin_command(buf, at);
 	check(buf.insert_text(at, text, strlen(text), &end));
-	history.record_edit(UndoInsert, at.line, at.offset, text, strlen(text));
+	history.record_edit(UndoInsert, at, text, strlen(text));
 	history.end_command();
 	check(history.undo_once(&cursor, &undone));
 	check(undone == buf);
@@ -49,7 +49,7 @@ static void test_large_undo_group() {
 	for (int i = 0; i < 80; i++) {
 		Location next = {0};
 		check(buf.insert_text(at, text, 1, &next));
-		history.record_edit(UndoInsert, at.line, at.offset, text, 1);
+		history.record_edit(UndoInsert, at, text, 1);
 		at = next;
 	}
 	history.end_command();

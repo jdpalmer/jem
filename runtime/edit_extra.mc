@@ -34,10 +34,10 @@ static bool replace_range_undo(Window *w, Location begin, Location end, const ch
 		return false;
 	}
 	if (old != NULL && old_len > 0) {
-		buffer_undo.record_edit(UndoDelete, begin.line, begin.offset, old, old_len);
+		buffer_undo.record_edit(UndoDelete, begin, old, old_len);
 	}
 	if (n > 0 && text != NULL) {
-		buffer_undo.record_edit(UndoInsert, begin.line, begin.offset, text, n);
+		buffer_undo.record_edit(UndoInsert, begin, text, n);
 	}
 	free(old);
 	return true;
@@ -68,7 +68,7 @@ static bool quote_insert_key(uint32_t k, int n) {
 			if (!w.set_text(w.cursor, w.cursor, &nl, 1)) {
 				break;
 			}
-			buffer_undo.record_edit(UndoInsert, cur.line, cur.offset, &nl, 1);
+			buffer_undo.record_edit(UndoInsert, cur, &nl, 1);
 		}
 		buffer_undo.end_command();
 		return true;
@@ -94,7 +94,7 @@ static bool quote_insert_key(uint32_t k, int n) {
 		if (!w.set_text(w.cursor, w.cursor, utf, len)) {
 			break;
 		}
-		buffer_undo.record_edit(UndoInsert, cur.line, cur.offset, utf, len);
+		buffer_undo.record_edit(UndoInsert, cur, utf, len);
 	}
 	buffer_undo.end_command();
 	return true;
@@ -286,12 +286,7 @@ static bool transform_region_case(bool upper) {
 		}
 		free(text);
 		for (; i < len(tv); i++) {
-			char t = 0;
-			if (upper) {
-				t = ident_upper(tv[i]);
-			} else {
-				t = ident_lower(tv[i]);
-			}
+			char t = (char)(upper ? ident_upper(tv[i]) : ident_lower(tv[i]));
 			if (t != tv[i]) {
 				tv[i] = t;
 				changed = true;
@@ -481,11 +476,11 @@ static int split_ident_parts(const char *s, size_t n, char *blob, size_t blob_ca
 		char r = sv[i];
 		if (r == '_' || r == '-') {
 			if (cur_len > 0) {
-				size_t j = 0;
 				if (count >= max_outs || used + cur_len + 1 > blob_cap) {
 					return -1;
 				}
-				for (j = 0; j < cur_len; j++) {
+				size_t j = 0;
+				for (; j < cur_len; j++) {
 					bv[used + j] = ident_lower(cur[j]);
 				}
 				bv[used + cur_len] = 0;
@@ -500,11 +495,11 @@ static int split_ident_parts(const char *s, size_t n, char *blob, size_t blob_ca
 			bool next_lower = (i + 1 < n) && is_lower_letter(sv[i + 1]);
 			if (is_lower_letter(prev) || is_digit_c(prev) || (is_upper_letter(prev) && next_lower)) {
 				if (cur_len > 0) {
-					size_t j = 0;
 					if (count >= max_outs || used + cur_len + 1 > blob_cap) {
 						return -1;
 					}
-					for (j = 0; j < cur_len; j++) {
+					size_t j = 0;
+					for (; j < cur_len; j++) {
 						bv[used + j] = ident_lower(cur[j]);
 					}
 					bv[used + cur_len] = 0;
@@ -566,11 +561,11 @@ static bool join_ident_parts(char **parts, int nparts, IdentCaseStyle style, cha
 			if (style == IdentCamel && i == 0) {
 				size_t plen = strlen(pv[i]);
 				const char[..] pi = ranged(pv[i], plen);
-				size_t j = 0;
 				if (len + plen + 1 > out_cap) {
 					return false;
 				}
-				for (j = 0; j < plen; j++) {
+				size_t j = 0;
+				for (; j < plen; j++) {
 					ov[len + j] = ident_lower(pi[j]);
 				}
 				len += plen;
@@ -593,7 +588,6 @@ static bool join_ident_parts(char **parts, int nparts, IdentCaseStyle style, cha
 	for (i = 0; i < nparts; i++) {
 		size_t plen = strlen(pv[i]);
 		const char[..] pi = ranged(pv[i], plen);
-		size_t j = 0;
 		if (i > 0) {
 			if (len + 2 > out_cap) {
 				return false;
@@ -603,7 +597,8 @@ static bool join_ident_parts(char **parts, int nparts, IdentCaseStyle style, cha
 		if (len + plen + 1 > out_cap) {
 			return false;
 		}
-		for (j = 0; j < plen; j++) {
+		size_t j = 0;
+		for (; j < plen; j++) {
 			char c = pi[j];
 			if (style == IdentConstant) {
 				ov[len + j] = ident_upper(c);

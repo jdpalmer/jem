@@ -109,13 +109,11 @@ void mode_syntax_ensure_before(Buffer *buf, int line_number) {
 	}
 	for (q = sync; q < line_number; q++) {
 		Line *line = buf.line(q);
-		char[..] v = {0};
-		SynState end = {SynStateNormal};
 		if (line == NULL) {
 			continue;
 		}
-		v = line.view();
-		end = syntax_highlight_line(buf.lang_mode, &st, v, nostyle, 0);
+		char[..] v = line.view();
+		SynState end = syntax_highlight_line(buf.lang_mode, &st, v, nostyle, 0);
 		line.syntax_end = end;
 		line.syntax_valid = true;
 		st = end;

@@ -1,7 +1,7 @@
 // mode — language detection, indent defaults, and mode-aware indent commands.
-import "syntax";
-import "buffer";
-import "window";
+#include "syntax"
+#include "buffer"
+#include "window"
 
 #include <stddef.h>
 #include <stdbool.h>
@@ -183,7 +183,6 @@ void mode_guess_indent(Buffer *buf) {
 	int nlines = buf.line_count_i();
 	for (; i <= nlines; i++) {
 		Line *line = buf.line(i);
-		int spaces = 0;
 		if (line == NULL || line.is_blank()) {
 			continue;
 		}
@@ -191,7 +190,7 @@ void mode_guess_indent(Buffer *buf) {
 			tab_lines++;
 			continue;
 		}
-		spaces = leading_spaces_only(line);
+		int spaces = leading_spaces_only(line);
 		if (spaces < 0) {
 			mixed_lines++;
 			continue;

@@ -1,11 +1,11 @@
 // runtime/home.mc — *home* bookmarks/recents buffer.
-import "buffer";
-import "window";
-import "display";
-import "markring";
-import "job";
-import "mode";
-import "str";
+#include "buffer"
+#include "window"
+#include "display"
+#include "markring"
+#include "job"
+#include "mode"
+#include "str"
 
 #include <stdbool.h>
 #include <stddef.h>

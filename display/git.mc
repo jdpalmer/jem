@@ -1,8 +1,8 @@
 // display/git.mc — git modeline text + gutter diff markers (jem.go/display/git.go, jem.c/src/git.c).
-import "buffer";
-import "os";
-import "path";
-import "str";
+#include "buffer"
+#include "os"
+#include "path"
+#include "str"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -240,9 +240,8 @@ static void git_refresh_cache(GitModelineCache *cache, Buffer *buf, const char *
 			size_t line_start = pos;
 			size_t line_end = 0;
 			char line[256] = {0};
-			size_t line_len = 0;
 			git_next_line(statusv, &pos, &line_end);
-			line_len = line_end - line_start;
+			size_t line_len = line_end - line_start;
 			if (line_len == 0) {
 				continue;
 			}
@@ -336,13 +335,12 @@ static void git_refresh_cache(GitModelineCache *cache, Buffer *buf, const char *
 			size_t line_start = pos;
 			size_t line_end = 0;
 			char line[256] = {0};
-			size_t line_len = 0;
 			int old_start = 0;
 			int old_count = 1;
 			int new_start = 0;
 			int new_count = 1;
 			git_next_line(diffv, &pos, &line_end);
-			line_len = line_end - line_start;
+			size_t line_len = line_end - line_start;
 			if (line_len < 3 || diffv[line_start] != '@' ||
 				diffv[line_start + 1] != '@') {
 				continue;
@@ -358,7 +356,7 @@ static void git_refresh_cache(GitModelineCache *cache, Buffer *buf, const char *
 			(void)old_start;
 			if (old_count == 0 && new_count > 0) {
 				int k = 0;
-				for (k = 0; k < new_count; k++) {
+				for (; k < new_count; k++) {
 					int line_number = new_start + k;
 					if (line_number > 0) {
 						git_set_line_diff(cache, line_number, GitLineDiffAdded);
@@ -379,7 +377,7 @@ static void git_refresh_cache(GitModelineCache *cache, Buffer *buf, const char *
 			}
 			{
 				int k = 0;
-				for (k = 0; k < new_count; k++) {
+				for (; k < new_count; k++) {
 					int line_number = new_start + k;
 					if (line_number > 0) {
 						git_set_line_diff(cache, line_number, GitLineDiffModified);

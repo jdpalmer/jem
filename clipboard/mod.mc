@@ -1,11 +1,11 @@
 // clipboard — system text clipboard with OSC 52 write fallback.
 //
 // This package is editor-independent. It depends only on modc std packages.
-import "fs";
-import "os";
-import "str";
-import "tty";
-import "term";
+#include "fs"
+#include "os"
+#include "str"
+#include "tty"
+#include "term"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -200,7 +200,6 @@ static (char *, size_t, bool) clipboard_read_native() {
 	}
 	for (;;) {
 		auto (n, rok) = output.read(ranged(chunk, 0, sizeof(chunk)));
-		size_t keep = 0;
 		if (!rok) {
 			str_free(&data);
 			output.close();
@@ -211,7 +210,7 @@ static (char *, size_t, bool) clipboard_read_native() {
 			break;
 		}
 		if (len(data) < (size_t)ClipboardReadMax) {
-			keep = (size_t)n;
+			size_t keep = (size_t)n;
 			if (keep > (size_t)ClipboardReadMax - len(data)) {
 				keep = (size_t)ClipboardReadMax - len(data);
 			}

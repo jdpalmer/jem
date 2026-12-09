@@ -1,5 +1,5 @@
 // markring — per-buffer mark stack for set-mark / pop-mark.
-import "buffer";
+#include "buffer"
 
 #include <stddef.h>
 #include <stdbool.h>

@@ -2,13 +2,13 @@
 //
 // Accept/read on the main loop via accept_timeout + Poll; commands enqueue
 // EventCommand and complete via rpc_complete. Does not import runtime.
-import "event";
-import "json";
-import "net";
-import "os";
-import "fs";
-import "path";
-import "str";
+#include "event"
+#include "json"
+#include "net"
+#include "os"
+#include "fs"
+#include "path"
+#include "str"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,7 +36,7 @@ const char[..] rpc_app_version =
 ;
 
 /* Result minted into p, or NULL + set *err for JSON-RPC error message. */
-typedef JsonValue* (*RpcHookFn)([[region]] Pool* p, const char* method, const JsonValue* params, const char** err);
+typedef JsonValue* (*RpcHookFn)(Pool* p, const char* method, const JsonValue* params, const char** err);
 
 struct RpcConn {
 	bool open;
@@ -51,7 +51,7 @@ struct RpcPending {
 	char[..] req_text;
 };
 
-static JsonValue* rpc_json_i64([[region]] Pool* p, int64_t n) {
+static JsonValue* rpc_json_i64(Pool* p, int64_t n) {
 	char buf[32] = {
 		0
 	};
@@ -84,7 +84,7 @@ static bool rpc_send_text(int idx, const char[..] json_text) {
 	return rpc_write_raw(idx, json_text);
 }
 
-static bool rpc_send_value(int idx, [[region]] Pool* p, const JsonValue* obj) {
+static bool rpc_send_value(int idx, Pool* p, const JsonValue* obj) {
 	auto (text, err) = obj.stringify(p);
 	if (err.code != JsonOk) {
 		return false;
@@ -92,7 +92,7 @@ static bool rpc_send_value(int idx, [[region]] Pool* p, const JsonValue* obj) {
 	return rpc_send_text(idx, text);
 }
 
-static void rpc_reply_result(int idx, [[region]] Pool* p, const JsonValue* id, JsonValue* result) {
+static void rpc_reply_result(int idx, Pool* p, const JsonValue* id, JsonValue* result) {
 	JsonValue* obj = json_object(p);
 	if (obj == NULL) {
 		return;
@@ -122,7 +122,7 @@ static void rpc_reply_result(int idx, [[region]] Pool* p, const JsonValue* id, J
 	(void)rpc_send_value(idx, p, obj);
 }
 
-static void rpc_reply_error(int idx, [[region]] Pool* p, const JsonValue* id, int code, const char* message) {
+static void rpc_reply_error(int idx, Pool* p, const JsonValue* id, int code, const char* message) {
 	JsonValue* obj = json_object(p);
 	JsonValue* err = json_object(p);
 	if (obj == NULL || err == NULL) {
@@ -619,7 +619,7 @@ bool rpc_init(const char[..] bind_addr, const char[..] instance, const char[..] 
 	}
 }
 
-static JsonValue* rpc_caps_result([[region]] Pool* p) {
+static JsonValue* rpc_caps_result(Pool* p) {
 	JsonValue* obj = json_object(p);
 	JsonValue* methods = json_array(p);
 	const char* names[] = {
@@ -676,7 +676,7 @@ static bool rpc_token_match(const JsonValue* params) {
 	return s.eq(str_from_cstr(g_token));
 }
 
-static void rpc_handle_request(int conn_idx, [[region]] Pool* p, JsonValue* req, const char[..] req_text) {
+static void rpc_handle_request(int conn_idx, Pool* p, JsonValue* req, const char[..] req_text) {
 	if (conn_idx < 0 || conn_idx >= RpcMaxConns || req == NULL) {
 		return;
 	}
@@ -910,7 +910,7 @@ static void rpc_handle_request(int conn_idx, [[region]] Pool* p, JsonValue* req,
 	}
 }
 
-(JsonValue*, bool) rpc_pending_params([[region]] Pool* p, uint64_t rpc_id) {
+(JsonValue*, bool) rpc_pending_params(Pool* p, uint64_t rpc_id) {
 	RpcPending* pend = rpc_pending_find(rpc_id);
 	if (p == NULL || pend == NULL || len(pend.req_text) == 0) {
 		return (NULL, false);
@@ -937,7 +937,7 @@ bool rpc_pending_interactive(uint64_t rpc_id) {
 	}
 }
 
-(JsonValue*, bool) rpc_pending_args([[region]] Pool* p, uint64_t rpc_id) {
+(JsonValue*, bool) rpc_pending_args(Pool* p, uint64_t rpc_id) {
 	auto (params, ok) = rpc_pending_params(p, rpc_id);
 	if (!ok || params == NULL || params.kind() != JsonObject) {
 		return (NULL, false);

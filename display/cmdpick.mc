@@ -107,8 +107,7 @@ static void cmdpick_refresh() {
 			CmdPickEntry *e = &g_cp[g_cp_matches[i]];
 			char line[160] = {0};
 			const char *arrow = (i == g_cp_sel) ? "→ " : "  ";
-			int n = 0;
-			n = snprintf(line, sizeof(line), "%s%-*s  %s", arrow, g_cp_name_width, e.name, e.bind);
+			int n = snprintf(line, sizeof(line), "%s%-*s  %s", arrow, g_cp_name_width, e.name, e.bind);
 			if (n < 0) {
 				n = 0;
 			}
@@ -178,19 +177,17 @@ void fuzzy_command_open(const char **names, const char **binds, int count,
 		count = 0;
 	}
 	for (; i < count; i++) {
-		size_t nlen = 0;
-		size_t blen = 0;
 		if (names == NULL || ranged(names, count)[i] == NULL || *ranged(names, count)[i] == 0) {
 			continue;
 		}
-		nlen = strlen(ranged(names, count)[i]);
+		size_t nlen = strlen(ranged(names, count)[i]);
 		if (nlen >= (size_t)CmdPickNameCap) {
 			nlen = (size_t)CmdPickNameCap - 1;
 		}
 		memcpy(g_cp[g_cp_count].name, ranged(names, count)[i], nlen);
 		g_cp[g_cp_count].name[nlen] = 0;
 		if (binds != NULL && ranged(binds, count)[i] != NULL) {
-			blen = strlen(ranged(binds, count)[i]);
+			size_t blen = strlen(ranged(binds, count)[i]);
 			if (blen >= (size_t)CmdPickBindCap) {
 				blen = (size_t)CmdPickBindCap - 1;
 			}

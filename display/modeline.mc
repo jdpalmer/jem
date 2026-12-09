@@ -39,11 +39,10 @@ static void fit_buffer_name(const char[..] name, char[..] out) {
 	size_t at = 0;
 	while (at < n) {
 		auto (r, sz) = name.decode_rune(at);
-		int w = 0;
 		if (sz == 0) {
 			break;
 		}
-		w = utf8_rune_width(r);
+		int w = utf8_rune_width(r);
 		if (w <= 0) {
 			w = 1;
 		}
@@ -66,11 +65,10 @@ static void fit_buffer_name(const char[..] name, char[..] out) {
 		at = 0;
 		while (at < n) {
 			auto (r, sz) = name.decode_rune(at);
-			int w = 0;
 			if (sz == 0) {
 				break;
 			}
-			w = utf8_rune_width(r);
+			int w = utf8_rune_width(r);
 			if (w <= 0) {
 				w = 1;
 			}

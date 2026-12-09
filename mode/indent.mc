@@ -82,9 +82,8 @@ static bool line_is_preproc(Buffer *buf, int line_number) {
 static int prev_code_line_number(Buffer *buf, int line_number) {
 	int ln = line_number;
 	while (ln > 1) {
-		Line *p = {0};
 		ln--;
-		p = buf.line(ln);
+		Line *p = buf.line(ln);
 		if (p == NULL) {
 			continue;
 		}
@@ -149,9 +148,8 @@ static bool line_ends_with_continuation(Line *line) {
 static int calc_comment_indent(Buffer *buf, int line_number) {
 	int prev_line = line_number;
 	while (prev_line > 1) {
-		Line *prev = {0};
 		prev_line--;
-		prev = buf.line(prev_line);
+		Line *prev = buf.line(prev_line);
 		if (prev == NULL || prev.is_blank()) {
 			continue;
 		}
@@ -175,11 +173,11 @@ static int find_case_indent(Buffer *buf, int line_number) {
 	int ln = line_number;
 	for (; ln >= 1; ln--) {
 		Line *line = buf.line(ln);
-		size_t i = 0;
 		if (line == NULL) {
 			continue;
 		}
-		for (i = 0; i < line.byte_len(); i++) {
+		size_t i = 0;
+		for (; i < line.byte_len(); i++) {
 			if (line.data[i] == '{') {
 				int base = (int)line.indent_column() + c_indent + c_colon;
 				if (base < 0) {
@@ -201,16 +199,14 @@ static int block_anchor_line(Buffer *buf, int open_line) {
 	}
 	for (;;) {
 		int prev = prev_code_line_number(buf, ln);
-		Line *pl = NULL;
-		char last = 0;
 		if (prev == 0) {
 			return ln;
 		}
-		pl = buf.line(prev);
+		Line *pl = buf.line(prev);
 		if (pl == NULL || pl.byte_len() == 0) {
 			return ln;
 		}
-		last = pl.last_byte();
+		char last = pl.last_byte();
 		if (last == ';' || last == '{' || last == '}') {
 			return ln;
 		}
@@ -390,9 +386,8 @@ static bool lp_keyword(Line *line, size_t i, const char *kw) {
 static int prev_code_line_number_py(Buffer *buf, int line_number) {
 	int ln = line_number;
 	while (ln > 1) {
-		Line *p = {0};
 		ln--;
-		p = buf.line(ln);
+		Line *p = buf.line(ln);
 		if (p == NULL) {
 			continue;
 		}
@@ -444,14 +439,13 @@ static int calc_indent_py(Buffer *buf, int line_number) {
 	int base_line = ref_line;
 	while (base_line > 1) {
 		Line *l = buf.line(base_line);
-		int next_ref = 0;
 		if (l == NULL) {
 			break;
 		}
 		if (l.last_byte() != '\\') {
 			break;
 		}
-		next_ref = prev_code_line_number_py(buf, base_line);
+		int next_ref = prev_code_line_number_py(buf, base_line);
 		if (next_ref == 0) {
 			break;
 		}
@@ -481,12 +475,11 @@ static int calc_indent_py(Buffer *buf, int line_number) {
 		int ln = prev_code_line_number_py(buf, ref_line);
 		while (ln != 0) {
 			Line *p = buf.line(ln);
-			int ind = 0;
 			if (p == NULL) {
 				ln = prev_code_line_number_py(buf, ln);
 				continue;
 			}
-			ind = (int)p.indent_column();
+			int ind = (int)p.indent_column();
 			if (ind < cur_ind) {
 				if (ind < 0) {
 					return 0;
@@ -581,10 +574,10 @@ static bool replace_leading(Window *win, char *prefix, size_t plen) {
 			return false;
 		}
 		if (first > 0) {
-			buffer_undo.record_edit(UndoDelete, begin.line, begin.offset, ptr(old), first);
+			buffer_undo.record_edit(UndoDelete, begin, ptr(old), first);
 		}
 		if (plen > 0) {
-			buffer_undo.record_edit(UndoInsert, begin.line, begin.offset, prefix, plen);
+			buffer_undo.record_edit(UndoInsert, begin, prefix, plen);
 		}
 		if (old_off <= first) {
 			win.cursor.offset = plen;
@@ -641,9 +634,8 @@ static bool set_line_indent_for_mode(Window *win, int col) {
 static int prev_nonblank_line(Buffer *buf, int line_number) {
 	int ln = line_number;
 	while (ln > 1) {
-		Line *p = {0};
 		ln--;
-		p = buf.line(ln);
+		Line *p = buf.line(ln);
 		if (p != NULL && !p.is_blank()) {
 			return ln;
 		}
@@ -740,7 +732,7 @@ static bool insert_md_prefix_after_newline(Window *win) {
 	if (!win.set_text(win.cursor, win.cursor, prefix, n)) {
 		return false;
 	}
-	buffer_undo.record_edit(UndoInsert, at.line, at.offset, prefix, n);
+	buffer_undo.record_edit(UndoInsert, at, prefix, n);
 	return true;
 }
 
@@ -763,7 +755,7 @@ bool mode_newline_and_indent(bool f, int n) {
 		if (!win.set_text(win.cursor, win.cursor, &nl, 1)) {
 			break;
 		}
-		buffer_undo.record_edit(UndoInsert, at.line, at.offset, &nl, 1);
+		buffer_undo.record_edit(UndoInsert, at, &nl, 1);
 		if (win.buffer.lang_mode == LModeMarkdown) {
 			if (!insert_md_prefix_after_newline(win)) {
 				break;
@@ -836,7 +828,7 @@ bool mode_close_brace(bool f, int n) {
 			if (!win.set_text(win.cursor, win.cursor, &ch, 1)) {
 				break;
 			}
-			buffer_undo.record_edit(UndoInsert, at.line, at.offset, &ch, 1);
+			buffer_undo.record_edit(UndoInsert, at, &ch, 1);
 		}
 		buffer_undo.end_command();
 		return true;
@@ -855,7 +847,7 @@ bool mode_close_brace(bool f, int n) {
 				buffer_undo.end_command();
 				return false;
 			}
-			buffer_undo.record_edit(UndoInsert, at.line, at.offset, &ch, 1);
+			buffer_undo.record_edit(UndoInsert, at, &ch, 1);
 		}
 		int col = mode_calc_indent(win.buffer, win.cursor.line);
 		if (!set_line_indent_tabs(win, col)) {
@@ -881,7 +873,7 @@ bool mode_close_brace(bool f, int n) {
 				buffer_undo.end_command();
 				return false;
 			}
-			buffer_undo.record_edit(UndoInsert, at.line, at.offset, &ch, 1);
+			buffer_undo.record_edit(UndoInsert, at, &ch, 1);
 		}
 		{
 			Line *line = win.buffer.line(win.cursor.line);

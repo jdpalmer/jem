@@ -1,27 +1,27 @@
 // runtime — command loop, keybindings, listeners, config, macros.
-import "event";
-import "buffer";
-import "window";
-import "term";
-import "display";
-import "file";
-import "fnpick";
-import "killring";
-import "markring";
-import "minibuffer";
-import "search";
-import "register";
-import "mode";
-import "job";
-import "tags";
-import "rpc";
-import "json";
-import "os";
-import "fs";
-import "path";
-import "str";
-import "utf8";
-import "crash";
+#include "event"
+#include "buffer"
+#include "window"
+#include "term"
+#include "display"
+#include "file"
+#include "fnpick"
+#include "killring"
+#include "markring"
+#include "minibuffer"
+#include "search"
+#include "register"
+#include "mode"
+#include "job"
+#include "tags"
+#include "rpc"
+#include "json"
+#include "os"
+#include "fs"
+#include "path"
+#include "str"
+#include "utf8"
+#include "crash"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -254,13 +254,13 @@ Command *find_cmd_entry(const char *name) {
 	want[wi] = 0;
 	for (; i < g_cmd_count; i++) {
 		char have[128] = {0};
-		size_t j = 0;
 		const char[..] nm = g_cmds[i].name;
 		size_t n = len(nm);
 		if (ptr(nm) == NULL) {
 			continue;
 		}
-		for (j = 0; j < n && j + 1 < sizeof(have); j++) {
+		size_t j = 0;
+		for (; j < n && j + 1 < sizeof(have); j++) {
 			char c = nm[j];
 			if (c >= 'A' && c <= 'Z') {
 				c = (char)(c + ('a' - 'A'));
@@ -303,8 +303,8 @@ void runtime_rebind(uint32_t key, CommandFn fn) {
 			continue;
 		}
 		if (fn == NULL) {
-			int j = 0;
-			for (j = i; j + 1 < g_bind_count; j++) {
+			int j = i;
+			for (; j + 1 < g_bind_count; j++) {
 				g_binds[j] = g_binds[j + 1];
 			}
 			g_bind_count--;
@@ -519,7 +519,7 @@ bool cmd_insert_pending(bool f, int n) {
 		if (!w.set_text(w.cursor, w.cursor, utf, len)) {
 			break;
 		}
-		buffer_undo.record_edit(UndoInsert, at.line, at.offset, utf, len);
+		buffer_undo.record_edit(UndoInsert, at, utf, len);
 		at = w.cursor;
 	}
 	buffer_undo.end_command();
@@ -542,7 +542,7 @@ bool cmd_newline(bool f, int n) {
 		if (!w.set_text(w.cursor, w.cursor, &nl, 1)) {
 			break;
 		}
-		buffer_undo.record_edit(UndoInsert, at.line, at.offset, &nl, 1);
+		buffer_undo.record_edit(UndoInsert, at, &nl, 1);
 	}
 	buffer_undo.end_command();
 	return true;
@@ -659,7 +659,7 @@ static bool delete_range_undo(Window *w, Location begin, Location end, bool kill
 			return false;
 		}
 		if (ptr(tv) != NULL) {
-			buffer_undo.record_edit(UndoDelete, w.cursor.line, w.cursor.offset, ptr(tv), tlen);
+			buffer_undo.record_edit(UndoDelete, w.cursor, ptr(tv), tlen);
 		}
 		return true;
 	}
@@ -677,9 +677,8 @@ bool cmd_delete_word_forward(bool f, int n) {
 	buffer_undo.begin_command(w.buffer, w.cursor);
 	while (n-- > 0) {
 		Location begin = w.cursor;
-		Location end = {0};
 		w.move_forward_word(1);
-		end = w.cursor;
+		Location end = w.cursor;
 		if (begin.line == end.line && begin.offset == end.offset) {
 			break;
 		}
@@ -704,9 +703,8 @@ bool cmd_delete_word_backward(bool f, int n) {
 	buffer_undo.begin_command(w.buffer, w.cursor);
 	while (n-- > 0) {
 		Location end = w.cursor;
-		Location begin = {0};
 		w.move_backward_word(1);
-		begin = w.cursor;
+		Location begin = w.cursor;
 		if (begin.line == end.line && begin.offset == end.offset) {
 			break;
 		}
@@ -892,9 +890,9 @@ bool cmd_transpose_chars(bool f, int n) {
 			return false;
 		}
 		if (ptr(oldv) != NULL) {
-			buffer_undo.record_edit(UndoDelete, begin.line, begin.offset, ptr(oldv), olen);
+			buffer_undo.record_edit(UndoDelete, begin, ptr(oldv), olen);
 		}
-		buffer_undo.record_edit(UndoInsert, begin.line, begin.offset, ptr(swapped),
+		buffer_undo.record_edit(UndoInsert, begin, ptr(swapped),
 			len(swapped));
 		buffer_undo.end_command();
 		return true;
@@ -974,9 +972,9 @@ static bool transform_word_case(int mode) {
 				return false;
 			}
 			if (ptr(oldv) != NULL) {
-				buffer_undo.record_edit(UndoDelete, start.line, start.offset, ptr(oldv), tlen);
+				buffer_undo.record_edit(UndoDelete, start, ptr(oldv), tlen);
 			}
-			buffer_undo.record_edit(UndoInsert, start.line, start.offset, ptr(tv), len(tv));
+			buffer_undo.record_edit(UndoInsert, start, ptr(tv), len(tv));
 		}
 		buffer_undo.end_command();
 		return true;
@@ -1080,17 +1078,17 @@ bool cmd_transpose_words(bool f, int n) {
 			buffer_undo.end_command();
 			return false;
 		}
-		buffer_undo.record_edit(UndoDelete, right_start.line, right_start.offset,
+		buffer_undo.record_edit(UndoDelete, right_start,
 			ptr(rightv), right_len);
-		buffer_undo.record_edit(UndoInsert, right_start.line, right_start.offset,
+		buffer_undo.record_edit(UndoInsert, right_start,
 			ptr(leftv), left_len);
 		if (!w.set_text(left_start, left_end, ptr(rightv), right_len)) {
 			buffer_undo.end_command();
 			return false;
 		}
-		buffer_undo.record_edit(UndoDelete, left_start.line, left_start.offset,
+		buffer_undo.record_edit(UndoDelete, left_start,
 			ptr(leftv), left_len);
-		buffer_undo.record_edit(UndoInsert, left_start.line, left_start.offset,
+		buffer_undo.record_edit(UndoInsert, left_start,
 			ptr(rightv), right_len);
 		buffer_undo.end_command();
 		return true;
@@ -1289,7 +1287,7 @@ bool cmd_kill_region(bool f, int n) {
 			w.set_text(lo, hi, "", 0);
 		}
 		if (ptr(tv) != NULL) {
-			buffer_undo.record_edit(UndoDelete, w.cursor.line, w.cursor.offset, ptr(tv), tlen);
+			buffer_undo.record_edit(UndoDelete, w.cursor, ptr(tv), tlen);
 		}
 		buffer_undo.end_command();
 		w.mark.line = 0;
@@ -1363,7 +1361,7 @@ bool cmd_kill_line(bool f, int n) {
 		buffer_undo.begin_command(w.buffer, begin);
 		w.set_text(begin, end, "", 0);
 		if (ptr(tv) != NULL) {
-			buffer_undo.record_edit(UndoDelete, begin.line, begin.offset, ptr(tv), tlen);
+			buffer_undo.record_edit(UndoDelete, begin, ptr(tv), tlen);
 		}
 		buffer_undo.end_command();
 		return true;
@@ -1394,7 +1392,7 @@ bool cmd_yank(bool f, int n) {
 		if (!w.set_text(at, at, ptr(yank), len(yank))) {
 			break;
 		}
-		buffer_undo.record_edit(UndoInsert, at.line, at.offset, ptr(yank),
+		buffer_undo.record_edit(UndoInsert, at, ptr(yank),
 			len(yank));
 	}
 	buffer_undo.end_command();
@@ -1746,7 +1744,7 @@ static bool insert_tag_completion(TagEntry *entry) {
 		display_set_echo("[completion: insert failed]");
 		return false;
 	}
-	buffer_undo.record_edit(UndoInsert, at.line, at.offset, ptr(suffix), n);
+	buffer_undo.record_edit(UndoInsert, at, ptr(suffix), n);
 	buffer_undo.end_command();
 	display_set_echo("");
 	return true;
@@ -2558,7 +2556,7 @@ bool runtime_finish_ask_string(int phase, const char *text_in, const char *ask_i
 					display_set_echo("[insert failed]");
 					return true;
 				}
-				buffer_undo.record_edit(UndoInsert, at.line, at.offset, ptr(data), len(data));
+				buffer_undo.record_edit(UndoInsert, at, ptr(data), len(data));
 				buffer_undo.end_command();
 				snprintf(msg, sizeof(msg), "Register '%c' inserted.", name);
 				display_set_echo(msg);
@@ -3209,7 +3207,7 @@ static bool handle_event(Event *e) {
 					Location at = w.cursor;
 					buffer_undo.begin_command(w.buffer, at);
 					if (w.set_text(at, at, e.paste_data, e.paste_len)) {
-						buffer_undo.record_edit(UndoInsert, at.line, at.offset,
+						buffer_undo.record_edit(UndoInsert, at,
 							e.paste_data, e.paste_len);
 					}
 					buffer_undo.end_command();
@@ -3223,7 +3221,6 @@ static bool handle_event(Event *e) {
 	case EventCommand: {
 		CommandFn fn = find_cmd(e.command_name);
 		int top = g_app.listener_top;
-		bool ok = false;
 		if (fn == NULL) {
 			if (e.rpc_id != 0) {
 				rpc_complete(e.rpc_id, false, "unknown command");
@@ -3245,15 +3242,14 @@ static bool handle_event(Event *e) {
 				}
 			}
 		}
-		ok = execute(fn, e.command_f, e.command_n < 1 ? 1 : e.command_n);
+		bool ok = execute(fn, e.command_f, e.command_n < 1 ? 1 : e.command_n);
 		if (e.rpc_id != 0) {
 			if (g_app.listener_top > top) {
 				if (rpc_pending_interactive(e.rpc_id)) {
 					PromptListener *L = top_listener();
 					char msg[128] = {0};
-					uint64_t prompt_id = 0;
 					runtime_prompt_message(L, msg, sizeof(msg));
-					prompt_id = rpc_offer_prompt(e.rpc_id, runtime_prompt_kind(L), msg);
+					uint64_t prompt_id = rpc_offer_prompt(e.rpc_id, runtime_prompt_kind(L), msg);
 					if (prompt_id != 0 && L != NULL) {
 						L.rpc_prompt_id = prompt_id;
 					} else if (prompt_id == 0) {
@@ -3342,10 +3338,9 @@ static bool handle_event(Event *e) {
 			/* Nested confirm/prompt opened by finish helper. */
 			PromptListener *N = top_listener();
 			char msg[128] = {0};
-			uint64_t prompt_id = 0;
 			runtime_prompt_message(N, msg, sizeof(msg));
 			if (e.reply_rpc_id != 0) {
-				prompt_id = rpc_offer_prompt(e.reply_rpc_id, runtime_prompt_kind(N), msg);
+				uint64_t prompt_id = rpc_offer_prompt(e.reply_rpc_id, runtime_prompt_kind(N), msg);
 				if (prompt_id != 0) {
 					N.rpc_prompt_id = prompt_id;
 				} else {

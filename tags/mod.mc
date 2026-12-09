@@ -1,18 +1,18 @@
 // tags — Universal Ctags tags.json load, goto, and build (jem.go/tools/tags).
-import "buffer";
-import "window";
-import "display";
-import "minibuffer";
-import "term";
-import "file";
-import "markring";
-import "job";
-import "mode";
-import "fs";
-import "os";
-import "path";
-import "str";
-import "syntax";
+#include "buffer"
+#include "window"
+#include "display"
+#include "minibuffer"
+#include "term"
+#include "file"
+#include "markring"
+#include "job"
+#include "mode"
+#include "fs"
+#include "os"
+#include "path"
+#include "str"
+#include "syntax"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -264,11 +264,10 @@ static bool tag_db_rebuild_index() {
 		}
 		while (width < n) {
 			size_t left = 0;
-			for (left = 0; left < n; left += width * 2) {
+			for (; left < n; left += width * 2) {
 				size_t mid = left + width;
 				size_t right = left + width * 2;
 				size_t a = left;
-				size_t b = 0;
 				size_t out = left;
 				if (mid > n) {
 					mid = n;
@@ -276,7 +275,7 @@ static bool tag_db_rebuild_index() {
 				if (right > n) {
 					right = n;
 				}
-				b = mid;
+				size_t b = mid;
 				while (a < mid && b < right) {
 					if (tag_entry_name_cmp(g_tags.by_name[a], g_tags.by_name[b]) <= 0) {
 						tmp[out++] = g_tags.by_name[a++];
@@ -475,15 +474,12 @@ static bool tag_db_load(const char[..] path) {
 	const char[..] tv = ranged(text != NULL ? text : "", text_len);
 	while (i < text_len) {
 		size_t start = i;
-		size_t nline = 0;
-		char[..] line = {0};
 		TagEntry e = {0};
-		int parsed = TagJsonSkip;
 		source_line++;
 		while (i < text_len && tv[i] != '\n') {
 			i++;
 		}
-		nline = i - start;
+		size_t nline = i - start;
 		if (i < text_len && tv[i] == '\n') {
 			i++;
 		}
@@ -503,7 +499,7 @@ static bool tag_db_load(const char[..] path) {
 			g_tags = previous;
 			return false;
 		}
-		line = ls;
+		char[..] line = ls;
 		if (!str_reserve(&line, len(line) + 1)) {
 			str_free(&line);
 			free(text);
@@ -515,7 +511,7 @@ static bool tag_db_load(const char[..] path) {
 			char[..] z = ranged(ptr(line), len(line) + 1, cap(line));
 			z[len(line)] = 0;
 		}
-		parsed = tag_parse_line(ptr(line), tags_dir, &e);
+		int parsed = tag_parse_line(ptr(line), tags_dir, &e);
 		if (parsed == (int)TagJsonMalformed) {
 			str_free(&line);
 			free(text);
@@ -633,11 +629,10 @@ static bool tag_resolve_path(char *out, size_t cap) {
 		snprintf(prev, sizeof(prev), "%s", dir);
 		{
 			char[..] parent = dirv.dir();
-			int n = 0;
 			if (len(parent) == 0 || ptr(parent) == NULL) {
 				return false;
 			}
-			n = snprintf(dir, sizeof(dir), "%s", parent);
+			int n = snprintf(dir, sizeof(dir), "%s", parent);
 			if (n < 0 || (size_t)n >= sizeof(dir)) {
 				return false;
 			}
@@ -1187,11 +1182,10 @@ void tags_maybe_show_call_hint() {
 	size_t i = tag_index_lower_bound(nv);
 	while (i < len(g_tags.by_name) && g_tags.by_name[i].name.eq(nv)) {
 		TagEntry *entry = g_tags.by_name[i++];
-		int score = 0;
 		if (entry.signature.is_empty()) {
 			continue;
 		}
-		score = tag_score(entry, cur_path, scope);
+		int score = tag_score(entry, cur_path, scope);
 		if (best == NULL || score > best_score) {
 			best = entry;
 			best_score = score;
@@ -1302,11 +1296,11 @@ bool tags_collect_in_file(const char[..] file_path, TagList *out) {
 	}
 	for (; i < len(out.items);) {
 		if (tag_qualified_duplicate(out, out.items[i])) {
-			size_t j = i;
 			size_t n = len(out.items);
 			tag_entry_free(out.items[i]);
 			free(out.items[i]);
-			for (j = i; j + 1 < n; j++) {
+			size_t j = i;
+			for (; j + 1 < n; j++) {
 				out.items[j] = out.items[j + 1];
 			}
 			out.items = ranged(ptr(out.items), n - 1, cap(out.items));
@@ -1500,7 +1494,6 @@ static bool tags_show_match_list(TagList *matches, char *title) {
 	}
 	for (auto e : matches.items) {
 		char linebuf[TagPathMax + TagNameMax + 64] = {0};
-		Line *ln = NULL;
 		const char[..] kind = "tag";
 		if (e == NULL || e.path.is_empty() || e.name.is_empty()) {
 			continue;
@@ -1510,7 +1503,7 @@ static bool tags_show_match_list(TagList *matches, char *title) {
 		}
 		snprintf(linebuf, sizeof(linebuf), "%s  %s:%d  (%s)", e.name, e.path,
 			e.line, kind);
-		ln = buf.append_line(ranged(linebuf, strlen(linebuf)));
+		Line *ln = buf.append_line(ranged(linebuf, strlen(linebuf)));
 		if (ln == NULL) {
 			buf.is_readonly = true;
 			return false;

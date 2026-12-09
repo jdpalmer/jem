@@ -1,5 +1,5 @@
 // register — named text registers (a-z).
-import "str";
+#include "str"
 
 #include <stddef.h>
 #include <stdlib.h>

@@ -1,13 +1,13 @@
 // fnpick — fuzzy find/read/write-file picker (jem.go FilenamePrompt).
 // Own package: display cannot import file (import cycle).
-import "display";
-import "file";
-import "fs";
-import "minibuffer";
-import "path";
-import "str";
-import "term";
-import "window";
+#include "display"
+#include "file"
+#include "fs"
+#include "minibuffer"
+#include "path"
+#include "str"
+#include "term"
+#include "window"
 
 #include <stddef.h>
 #include <stdbool.h>
@@ -203,7 +203,6 @@ static void fn_collect(const char *open_dir) {
 		for (;;) {
 			auto (namev, nok) = d.next();
 			char name[FnNameCap] = {0};
-			size_t nl = 0;
 			bool is_dir = false;
 			int64_t size = -1;
 			if (!nok) {
@@ -213,7 +212,7 @@ static void fn_collect(const char *open_dir) {
 			if (len(namev) == 0) {
 				break;
 			}
-			nl = len(namev);
+			size_t nl = len(namev);
 			if (nl >= sizeof(name)) {
 				nl = sizeof(name) - 1;
 			}
@@ -407,14 +406,10 @@ static void fn_refresh_match_window() {
 				char line[320] = {0};
 				char sz[32] = {0};
 				const char *arrow = (i == g_fn_sel) ? "→ " : "  ";
-				int n = 0;
 				fn_format_size(sz, sizeof(sz), e.size);
-				if (sz[0] != 0) {
-					n = snprintf(line, sizeof(line), "%s%-*s  %*s", arrow, name_w, e.name,
-						size_w, sz);
-				} else {
-					n = snprintf(line, sizeof(line), "%s%s", arrow, e.name);
-				}
+				int n = sz[0] != 0 ?
+					snprintf(line, sizeof(line), "%s%-*s  %*s", arrow, name_w, e.name, size_w, sz) :
+					snprintf(line, sizeof(line), "%s%s", arrow, e.name);
 				if (n < 0) {
 					n = 0;
 				}

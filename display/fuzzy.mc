@@ -74,12 +74,11 @@ static bool fuzzy_is_word_start(const char *name, int nlen, int i) {
 		int found = -1;
 		while (ni < nlen) {
 			int at = ni;
-			bool consec = false;
 			ni++;
 			if (fuzzy_lower(ranged(name, nlen)[at]) != qc) {
 				continue;
 			}
-			consec = prev >= 0 && at == prev + 1;
+			bool consec = prev >= 0 && at == prev + 1;
 			if (!consec && !fuzzy_is_word_start(name, nlen, at)) {
 				continue;
 			}
@@ -195,9 +194,8 @@ static void fuzzy_refresh_match_window() {
 		for (; i < count; i++) {
 			FuzzyBufEntry *e = &g_fb_entries[g_fb_matches[i]];
 			char line[320] = {0};
-			int n = 0;
 			const char *arrow = (i == g_fb_sel) ? "→ " : "  ";
-			n = snprintf(line, sizeof(line), "%s%s  %d", arrow, e.name, e.lines);
+			int n = snprintf(line, sizeof(line), "%s%s  %d", arrow, e.name, e.lines);
 			if (n < 0) {
 				n = 0;
 			}
