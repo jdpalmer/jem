@@ -1458,7 +1458,7 @@ bool runtime_finish_ask_filename(int phase, const char *text_copy) {
 					snprintf(Ow.ask_buf, sizeof(Ow.ask_buf), "%s", text_copy);
 				}
 			}
-			minibuffer_begin("file changed on disk. overwrite (y/n) ", 1);
+			minibuffer_begin("file changed on disk. overwrite (y/N) ", 1);
 			return true;
 		}
 		if (file_save(b, textv)) {
@@ -1536,7 +1536,7 @@ bool cmd_save_buffer(bool f, int n) {
 				}
 			}
 		}
-		minibuffer_begin("file changed on disk. overwrite (y/n) ", 1);
+		minibuffer_begin("file changed on disk. overwrite (y/N) ", 1);
 		return true;
 	}
 	if (file_save(b, "")) {
@@ -2022,7 +2022,7 @@ bool cmd_revert_file(bool f, int n) {
 				snprintf(L.ask_buf, sizeof(L.ask_buf), "%d", line);
 			}
 		}
-		minibuffer_begin("Buffer modified; revert anyway? (y/n) ", 1);
+		minibuffer_begin("Buffer modified; revert anyway? (y/N) ", 1);
 		return true;
 	}
 	if (!file_reload_current(line)) {
@@ -2613,7 +2613,7 @@ static void runtime_prompt_message(PromptListener *L, char *dst, size_t cap) {
 		return;
 	}
 	if (L.kind == ListenerAskYesNo) {
-		snprintf(dst, cap, "Confirm (y/n)");
+		snprintf(dst, cap, "Confirm (y/N)");
 		return;
 	}
 	if (L.ask_phase == (int)AskGrep) {
@@ -2970,14 +2970,16 @@ static bool handle_listener_key(uint32_t key) {
 		if (L.kind == ListenerAskYesNo) {
 			int phase = L.ask_phase;
 			char linebuf[512] = {0};
+			bool enter_yes = phase == (int)AskYesQuit;
 			snprintf(linebuf, sizeof(linebuf), "%s", L.ask_buf);
 			if (key == 'y' || key == 'Y' ||
-				(phase == (int)AskYesQuit && key == TermKeyEnter)) {
+				(key == TermKeyEnter && enter_yes)) {
 				minibuffer_cancel();
 				pop_listener();
 				return runtime_apply_yesno(phase, true, linebuf);
 			}
-			if (key == 'n' || key == 'N') {
+			if (key == 'n' || key == 'N' ||
+				(key == TermKeyEnter && !enter_yes)) {
 				minibuffer_cancel();
 				pop_listener();
 				return runtime_apply_yesno(phase, false, linebuf);
@@ -3466,7 +3468,7 @@ static void file_check_reload() {
 			snprintf(L.ask_buf, sizeof(L.ask_buf), "%d", line);
 		}
 	}
-	minibuffer_begin("File changed on disk; revert (y/n) ", 1);
+	minibuffer_begin("File changed on disk; revert (y/N) ", 1);
 }
 
 void runtime_after_buffer_edit(Buffer *buf, Location begin, Location end, Location new_end) {

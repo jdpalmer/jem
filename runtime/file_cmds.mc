@@ -18,7 +18,7 @@ bool cmd_kill_buffer(bool f, int n) {
 				display_set_echo("[cannot kill *scratch*]");
 				return false;
 			}
-			misc_begin_kill_confirm(b, "Kill buffer? (y/n) ");
+			misc_begin_kill_confirm(b, "Kill buffer? (y/N) ");
 			return true;
 		}
 		display_set_echo("[no such buffer]");
@@ -29,7 +29,7 @@ bool cmd_kill_buffer(bool f, int n) {
 		display_set_echo("[cannot kill *scratch*]");
 		return false;
 	}
-	misc_begin_kill_confirm(b, "Kill current buffer? (y/n) ");
+	misc_begin_kill_confirm(b, "Kill current buffer? (y/N) ");
 	return true;
 }
 
@@ -86,6 +86,6 @@ bool cmd_delete_this_file(bool f, int n) {
 			L.ask_phase = AskYesDeleteFile;
 		}
 	}
-	minibuffer_begin("Delete this file? (y/n) ", 1);
+	minibuffer_begin("Delete this file? (y/N) ", 1);
 	return true;
 }
