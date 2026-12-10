@@ -19,7 +19,7 @@ bool cmd_kill_buffer(bool f, int n) {
 				display_set_echo("[cannot kill *scratch*]");
 				return false;
 			}
-			misc_begin_kill_confirm(b, "Kill buffer? (y/N) ");
+			misc_begin_kill_confirm(b, "Kill buffer? (Y/n) ");
 			return true;
 		}
 		display_set_echo("[no such buffer]");
@@ -30,7 +30,7 @@ bool cmd_kill_buffer(bool f, int n) {
 		display_set_echo("[cannot kill *scratch*]");
 		return false;
 	}
-	misc_begin_kill_confirm(b, "Kill current buffer? (y/N) ");
+	misc_begin_kill_confirm(b, "Kill current buffer? (Y/n) ");
 	return true;
 }
 

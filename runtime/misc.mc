@@ -292,7 +292,7 @@ void misc_begin_kill_confirm([[retains]] Buffer *buf, const char *prompt) {
 }
 
 static void begin_kill_confirm(Buffer *buf) {
-	misc_begin_kill_confirm(buf, "Kill buffer? (y/N) ");
+	misc_begin_kill_confirm(buf, "Kill buffer? (Y/n) ");
 }
 
 // cmd_kill_buffer_fuzzy prompts with a fuzzy list and kills after confirmation.

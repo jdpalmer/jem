@@ -2970,7 +2970,8 @@ static bool handle_listener_key(uint32_t key) {
 		if (L.kind == ListenerAskYesNo) {
 			int phase = L.ask_phase;
 			char linebuf[512] = {0};
-			bool enter_yes = phase == (int)AskYesQuit;
+			bool enter_yes = phase == (int)AskYesQuit ||
+				phase == (int)AskYesKillBuffer;
 			snprintf(linebuf, sizeof(linebuf), "%s", L.ask_buf);
 			if (key == 'y' || key == 'Y' ||
 				(key == TermKeyEnter && enter_yes)) {
