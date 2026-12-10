@@ -173,7 +173,7 @@ as you type.
 ### Query Replace (`M-%`)
 
 Prompts `Replace:`, then `Replace 'pat' with:`.  At each match
-(`Replace 'pat' with 'repl'? (y/n/!/+/esc)`):
+(`Replace 'pat' with 'repl'? (Y/n/!/+/esc)`):
 
 | Key | Action |
 |-----|--------|

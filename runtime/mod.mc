@@ -2648,10 +2648,10 @@ static void replace_echo_confirm() {
 		to = s.replacement;
 	}
 	if (search_scope_is_all() && w != NULL && w.buffer != NULL && len(w.buffer.name) > 0) {
-		snprintf(msg, sizeof(msg), "[%s] Replace '%s' with '%s'? (y/n/!/+/esc)",
+		snprintf(msg, sizeof(msg), "[%s] Replace '%s' with '%s'? (Y/n/!/+/esc)",
 			w.buffer.name, from, to);
 	} else {
-		snprintf(msg, sizeof(msg), "Replace '%s' with '%s'? (y/n/!/+/esc)", from, to);
+		snprintf(msg, sizeof(msg), "Replace '%s' with '%s'? (Y/n/!/+/esc)", from, to);
 	}
 	display_set_echo(msg);
 }
