@@ -1889,6 +1889,7 @@ bool cmd_isearch_re_backward(bool f, int n) {
 }
 
 bool cmd_query_replace(bool f, int n) {
+	char prompt[64] = {0};
 	(void)f;
 	(void)n;
 	search_begin_replace();
@@ -1899,11 +1900,13 @@ bool cmd_query_replace(bool f, int n) {
 			L.ask_phase = 0;
 		}
 	}
-	minibuffer_begin("Query replace: ", 0);
+	search_format_prompt(prompt, sizeof(prompt), "Replace");
+	minibuffer_begin(ranged(prompt, strlen(prompt)), 0);
 	return true;
 }
 
 bool cmd_query_re_replace(bool f, int n) {
+	char prompt[64] = {0};
 	(void)f;
 	(void)n;
 	search_begin_replace_re();
@@ -1914,7 +1917,8 @@ bool cmd_query_re_replace(bool f, int n) {
 			L.ask_phase = 0;
 		}
 	}
-	minibuffer_begin("Query re-replace: ", 0);
+	search_format_prompt(prompt, sizeof(prompt), "Query re-replace");
+	minibuffer_begin(ranged(prompt, strlen(prompt)), 0);
 	return true;
 }
 
@@ -2631,6 +2635,43 @@ static void runtime_prompt_message(PromptListener *L, char *dst, size_t cap) {
 	}
 }
 
+static void replace_echo_confirm() {
+	char msg[512] = {0};
+	const char *from = search_needle();
+	SearchState *s = search_state();
+	const char *to = "";
+	Window *w = window_current();
+	if (from == NULL) {
+		from = "";
+	}
+	if (s != NULL) {
+		to = s.replacement;
+	}
+	if (search_scope_is_all() && w != NULL && w.buffer != NULL && len(w.buffer.name) > 0) {
+		snprintf(msg, sizeof(msg), "[%s] Replace '%s' with '%s'? (y/n/!/+/esc)",
+			w.buffer.name, from, to);
+	} else {
+		snprintf(msg, sizeof(msg), "Replace '%s' with '%s'? (y/n/!/+/esc)", from, to);
+	}
+	display_set_echo(msg);
+}
+
+static void replace_finish(const char[..] msg) {
+	pop_listener();
+	search_end();
+	display_set_echo(msg);
+}
+
+static bool replace_continue_or_finish() {
+	SearchState *s = search_state();
+	if (s != NULL && s.have_match) {
+		replace_echo_confirm();
+		return true;
+	}
+	replace_finish("Replaced");
+	return true;
+}
+
 static void runtime_close_prompt_ui(PromptListener *L) {
 	if (L == NULL) {
 		return;
@@ -2942,9 +2983,48 @@ static bool handle_listener_key(uint32_t key) {
 			}
 			return true;
 		}
+		if (L.kind == ListenerReplace && L.ask_phase == 2) {
+			if (key == 'y' || key == 'Y' || key == ' ' || key == TermKeyEnter) {
+				search_replace_one();
+				return replace_continue_or_finish();
+			}
+			if (key == 'n' || key == 'N' || key == 127 ||
+				key == (TermCTL | (uint32_t)'H')) {
+				search_next();
+				return replace_continue_or_finish();
+			}
+			if (key == '!') {
+				while (search_replace_one()) {
+				}
+				replace_finish("Replaced");
+				return true;
+			}
+			if (key == '+') {
+				search_replace_one();
+				replace_finish("Replaced");
+				return true;
+			}
+			if (key == 'q' || key == 'Q' || key == 27 ||
+				key == (TermCTL | (uint32_t)'G')) {
+				replace_finish("");
+				return true;
+			}
+			{
+				CommandFn fn = find_bind(key);
+				if (fn != NULL) {
+					pop_listener();
+					search_end();
+					display_set_echo("");
+					return execute(fn, false, 1);
+				}
+			}
+			term_beep();
+			return true;
+		}
 		if (key == TermKeyEnter) {
 			char text_copy[1024] = {0};
 			char ask_copy[512] = {0};
+			char with_prompt[320] = {0};
 			char *raw = minibuffer_text();
 			ListenerKind kind = L.kind;
 			int phase = L.ask_phase;
@@ -2964,6 +3044,10 @@ static bool handle_listener_key(uint32_t key) {
 			if (kind == ListenerReplace) {
 				if (phase == 0) {
 					search_set_needle(text_copy);
+					if (text_copy[0] == 0) {
+						search_end();
+						return true;
+					}
 					push_listener(ListenerReplace);
 					{
 						PromptListener *N = top_listener();
@@ -2971,12 +3055,27 @@ static bool handle_listener_key(uint32_t key) {
 							N.ask_phase = 1;
 						}
 					}
-					minibuffer_begin("With: ", 0);
+					if (search_regexp()) {
+						snprintf(with_prompt, sizeof(with_prompt),
+							"Replace '%s' with (\\0..\\9): ", text_copy);
+					} else {
+						snprintf(with_prompt, sizeof(with_prompt),
+							"Replace '%s' with: ", text_copy);
+					}
+					minibuffer_begin(ranged(with_prompt, strlen(with_prompt)), 0);
 					return true;
 				}
 				if (phase == 1) {
 					search_set_replacement(text_copy);
 					search_update();
+					{
+						SearchState *s = search_state();
+						if (s == NULL || !s.have_match) {
+							search_end();
+							display_set_echo("[not found]");
+							return true;
+						}
+					}
 					push_listener(ListenerReplace);
 					{
 						PromptListener *N = top_listener();
@@ -2984,36 +3083,9 @@ static bool handle_listener_key(uint32_t key) {
 							N.ask_phase = 2;
 						}
 					}
-					display_set_echo("Replace? (y/n/!)");
+					replace_echo_confirm();
 					return true;
 				}
-			}
-			return true;
-		}
-		if (L.kind == ListenerReplace && L.ask_phase == 2) {
-			if (key == 'y' || key == 'Y') {
-				search_replace_one();
-				display_set_echo("Replace? (y/n/!)");
-				return true;
-			}
-			if (key == 'n' || key == 'N') {
-				search_next();
-				display_set_echo("Replace? (y/n/!)");
-				return true;
-			}
-			if (key == '!') {
-				while (search_replace_one()) {
-				}
-				pop_listener();
-				search_end();
-				display_set_echo("Replaced");
-				return true;
-			}
-			if (key == 27 || key == (TermCTL | (uint32_t)'G')) {
-				pop_listener();
-				search_end();
-				display_set_echo("");
-				return true;
 			}
 			return true;
 		}

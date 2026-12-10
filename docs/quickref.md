@@ -172,15 +172,17 @@ as you type.
 
 ### Query Replace (`M-%`)
 
-Prompts for a search pattern, then a replacement string.  At each match:
+Prompts `Replace:`, then `Replace 'pat' with:`.  At each match
+(`Replace 'pat' with 'repl'? (y/n/!/+/esc)`):
 
 | Key | Action |
 |-----|--------|
-| `y` or `Space` | Replace and move to next match |
-| `n` or `Del` | Skip this match |
+| `y`, `Space`, or `Enter` | Replace and move to next match |
+| `n`, `Del`, or `Backspace` | Skip this match |
 | `!` | Replace all remaining matches |
-| `q` or `Enter` | Stop replacing |
-| `?` | Show help |
+| `+` | Replace this match and stop |
+| `q`, `Esc`, or `C-g` | Stop replacing |
+| any other bound command | Stop replacing and run that command |
 
 Tag navigation uses `tags.json` (Universal Ctags JSON). Build it with
 `M-x build-tags` (writes at the git root if present, otherwise the current
