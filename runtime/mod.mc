@@ -1993,7 +1993,7 @@ bool cmd_quit(bool f, int n) {
 				L.ask_phase = AskYesQuit;
 			}
 		}
-		minibuffer_begin("Quit with unsaved buffers? (y/n) ", 1);
+		minibuffer_begin("Quit with unsaved buffers (Y/n)? ", 1);
 		return true;
 	}
 	g_app.running = false;
@@ -2971,7 +2971,8 @@ static bool handle_listener_key(uint32_t key) {
 			int phase = L.ask_phase;
 			char linebuf[512] = {0};
 			snprintf(linebuf, sizeof(linebuf), "%s", L.ask_buf);
-			if (key == 'y' || key == 'Y') {
+			if (key == 'y' || key == 'Y' ||
+				(phase == (int)AskYesQuit && key == TermKeyEnter)) {
 				minibuffer_cancel();
 				pop_listener();
 				return runtime_apply_yesno(phase, true, linebuf);
