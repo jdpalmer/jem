@@ -9,9 +9,10 @@ static Buffer *g_delete_buf;
 static char g_delete_path[512];
 
 // cmd_kill_buffer asks before killing (jem.go CmdKillBuffer).
+// With C-u N, kill buffer N (1-based). Plain C-x k kills the current buffer
+// (key dispatch always passes n=1, so index mode requires f).
 bool cmd_kill_buffer(bool f, int n) {
-	(void)f;
-	if (n > 0) {
+	if (f && n > 0) {
 		if (n <= (int)len(buffer_all) && buffer_all[n - 1] != NULL) {
 			Buffer *b = buffer_all[n - 1];
 			if (b.is_scratch()) {
