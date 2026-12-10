@@ -19,7 +19,7 @@ static KillEntry g_ring[KillRingMax];
 static int g_count;
 static int g_yank_index;
 static int g_kill_sequence;
-/* Ring ahead of the system clipboard; flushed when the kill sequence ends. */
+/* Ring ahead of the system clipboard until a successful write. */
 static bool g_clipboard_dirty;
 
 static void killring_store_new(const char[..] data) {
@@ -51,7 +51,7 @@ static void killring_flush_clipboard() {
 	}
 }
 
-// killring_push stores text at the front; clipboard sync is deferred.
+// killring_push stores text at the front; caller decides when to flush.
 void killring_push(const char[..] data) {
 	killring_store_new(data);
 	g_clipboard_dirty = true;
@@ -70,6 +70,7 @@ void killring_append(const char[..] data) {
 }
 
 // killring_kill starts or extends a consecutive kill sequence.
+// Writes the system clipboard immediately (jem.go KillWriteClipboard).
 void killring_kill(const char[..] data) {
 	if (len(data) == 0) {
 		return;
@@ -80,6 +81,7 @@ void killring_kill(const char[..] data) {
 		killring_push(data);
 	}
 	g_kill_sequence = 2;
+	killring_flush_clipboard();
 }
 
 /* Pull system clipboard into the ring when it differs from the front entry.
@@ -111,8 +113,7 @@ bool killring_clipboard_dirty() {
 void killring_tick() {
 	if (g_kill_sequence > 0) {
 		g_kill_sequence--;
-		/* ponytail: one pbcopy after the whole kill chain; external paste of
-		 * the last kill waits until the next non-kill command (seq 1→0). */
+		/* Retry a failed immediate write once the kill sequence idles. */
 		if (g_kill_sequence == 0) {
 			killring_flush_clipboard();
 		}
