@@ -161,6 +161,7 @@ static int cmdpick_find_name(const char *name) {
 	return 0;
 }
 
+// Open the fuzzy command palette with names/binds, prompt, and optional initial selection.
 void fuzzy_command_open(const char **names, const char **binds, int count,
 	const char *prompt, const char *initial_name) {
 	int i = 0;
@@ -229,16 +230,19 @@ void fuzzy_command_open(const char **names, const char **binds, int count,
 	cmdpick_refresh();
 }
 
+// Close the fuzzy command palette and dismiss its match buffer and minibuffer.
 void fuzzy_command_close() {
 	g_cp_active = false;
 	window_discard_match_buffer();
 	minibuffer_cancel();
 }
 
+// True while the fuzzy command palette is open.
 bool fuzzy_command_active() {
 	return g_cp_active;
 }
 
+// Currently selected command name, or NULL if none.
 char *fuzzy_command_selected() {
 	if (!g_cp_active || g_cp_match_count == 0) {
 		return NULL;
@@ -249,6 +253,7 @@ char *fuzzy_command_selected() {
 	return g_cp[g_cp_matches[g_cp_sel]].name;
 }
 
+// Remember name so the next M-x open can reselect it.
 void fuzzy_command_remember(const char *name) {
 	g_cp_last[0] = 0;
 	if (name == NULL) {
@@ -262,6 +267,7 @@ void fuzzy_command_remember(const char *name) {
 	g_cp_last[n] = 0;
 }
 
+// Handle one key in the open palette: accept, abort, navigate, or edit the query.
 FuzzyKeyResult fuzzy_command_handle_key(uint32_t key) {
 	bool changed = false;
 	if (!g_cp_active) {
