@@ -256,10 +256,16 @@ void minibuffer_format(char *out, size_t cap) {
 	snprintf(out, cap, "%s%s", g_mb.prompt, g_mb.text);
 }
 
-/* Screen column of the edit point on the echo line (byte cols, matching paint_echo). */
+/* Screen column of the edit point on the echo line (UTF-8 display columns). */
 int minibuffer_cursor_col() {
 	if (!g_mb.active) {
 		return 0;
 	}
-	return (int)strlen(g_mb.prompt) + (int)g_mb.cursor;
+	size_t plen = strlen(g_mb.prompt);
+	size_t tlen = g_mb.cursor;
+	if (tlen > g_mb.len) {
+		tlen = g_mb.len;
+	}
+	return ranged(g_mb.prompt, plen).prefix_cols(plen) +
+		ranged(g_mb.text, g_mb.len).prefix_cols(tlen);
 }

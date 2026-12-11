@@ -582,14 +582,34 @@ void paint_line_text(Window *win, int screen_row, int buf_line, SelState *sel) {
 
 void paint_echo(int row) {
 	TextStyle st = style_default();
-	int i = 0;
+	int cols = term_cols();
+	int dcol = 0;
 	size_t n = strlen(g_echo);
-	for (; i < term_cols(); i++) {
-		uint32_t ch = (uint32_t)' ';
-		if ((size_t)i < n) {
-			ch = g_echo[i];
+	const char[..] v = ranged(g_echo, n);
+	size_t i = 0;
+	while (i < n && dcol < cols) {
+		auto (r, sz) = v.decode_rune(i);
+		if (sz == 0) {
+			break;
 		}
-		put_rune(&g_screen, row, i, ch, st);
+		uint32_t paint_ch = r;
+		if (r < 32 || (r >= 0x7F && r < 0xA0)) {
+			paint_ch = (uint32_t)'?';
+		}
+		int w = utf8_rune_width(paint_ch);
+		if (w <= 0) {
+			w = 1;
+		}
+		put_rune(&g_screen, row, dcol, paint_ch, st);
+		for (int c = 1; c < w && dcol + c < cols; c++) {
+			put_rune(&g_screen, row, dcol + c, 0, st);
+		}
+		dcol += w;
+		i += sz;
+	}
+	while (dcol < cols) {
+		put_rune(&g_screen, row, dcol, (uint32_t)' ', st);
+		dcol++;
 	}
 }
 
@@ -1227,9 +1247,9 @@ void display_update() {
 	emit_sgr_cached(style_default());
 	if (minibuffer_active()) {
 		int cursor_col = minibuffer_cursor_col();
-		int echo_len = (int)strlen(g_echo);
-		if (cursor_col > echo_len) {
-			cursor_col = echo_len;
+		int echo_cols = ranged(g_echo, strlen(g_echo)).prefix_cols(strlen(g_echo));
+		if (cursor_col > echo_cols) {
+			cursor_col = echo_cols;
 		}
 		if (cursor_col >= term_cols()) {
 			cursor_col = term_cols() - 1;
