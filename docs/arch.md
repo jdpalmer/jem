@@ -60,7 +60,9 @@ address. Env / flags: `JEM_RPC` / `JEM_SOCKET` / `--rpc` / `--socket`,
 or env.
 
 Methods: `initialize` / `capabilities`, `command.list`, `command.run`,
-`prompt.reply`, `buffer.list` / `buffer.current` / `buffer.get`.
+`prompt.reply`, `buffer.list` / `buffer.current` / `buffer.get`,
+`suggestion.take` (pop one `M-x agent` note: `{id,text,path,line,offset,agent?}`
+or null). Default CLI is chosen with `M-x set-agent`.
 
 `command.run` modes:
 

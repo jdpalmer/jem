@@ -27,7 +27,8 @@ enum JobKind {
 	JobNone = 0,
 	JobGrep = 1,
 	JobCompile = 2,
-	JobTags = 3
+	JobTags = 3,
+	JobAgent = 4
 };
 
 /* Contiguous blob: JobLocHead then NUL-terminated path (freed via free()). */
@@ -51,7 +52,7 @@ static char[..] g_job_err_buf = {
 	0 };
 static char g_job_root[JobPathMax] = {
 	0 };
-static char g_job_arg0[512] = {
+static char g_job_arg0[1024] = {
 	0 };
 static char g_last_compile[256] = {
 	0 };
@@ -60,6 +61,7 @@ static char g_job_tags_target[JobPathMax] = {
 static char g_job_tags_temp[JobPathMax] = {
 	0 };
 static bool g_job_tags_changed;
+static void (*g_agent_done)(int exit_code, char *raw, size_t n, bool truncated, char *cmd);
 
 static void job_bufs_reset() {
 	str_free(&g_job_buf);
@@ -640,6 +642,13 @@ static void job_finish(int exit_code) {
 				display_set_echo(echo);
 			}
 		}
+	} else if (kind == (int)JobAgent) {
+		if (g_agent_done != NULL) {
+			g_agent_done(exit_code, ptr(g_job_buf), len(g_job_buf), truncated, g_job_arg0);
+		} else {
+			snprintf(echo, sizeof(echo), "[agent exit %d]", exit_code);
+			display_set_echo(echo);
+		}
 	} else if (kind == (int)JobTags) {
 		if (exit_code != 0) {
 			if (len(g_job_err_buf) > 0 && ptr(g_job_err_buf) != NULL) {
@@ -747,6 +756,15 @@ bool job_running() {
 	return g_job_kind != (int)JobNone;
 }
 
+bool job_is_agent() {
+	return g_job_kind == (int)JobAgent;
+}
+
+void job_set_agent_done(void (*fn)(int exit_code, char *raw, size_t n, bool truncated,
+	char *cmd)) {
+	g_agent_done = fn;
+}
+
 bool job_cancel() {
 	int kind = g_job_kind;
 	if (!job_running()) {
@@ -842,16 +860,21 @@ bool job_start_grep(char *pattern) {
 	}
 }
 
-bool job_start_compile(char *command) {
-	char sh[JobPathMax] = {0};
+/* Shell one-shot used by compile and agent. empty_msg / root_msg are echo strings.
+ * workdir non-empty pins cwd; otherwise job_project_root(current buffer). */
+static bool job_start_shell(char *command, int kind, const char *empty_msg,
+	const char *root_msg, const char *workdir) {
+	char sh[JobPathMax] = {
+		0 };
 	if (command == NULL || *command == 0) {
-		display_set_echo("[empty compile command]");
+		display_set_echo(ranged(empty_msg, strlen(empty_msg)));
 		return false;
 	}
-	snprintf(g_last_compile, sizeof(g_last_compile), "%s", command);
 	snprintf(g_job_arg0, sizeof(g_job_arg0), "%s", command);
-	if (!job_project_root(g_job_root, sizeof(g_job_root))) {
-		display_set_echo("[compile: no project root]");
+	if (workdir != NULL && *workdir != 0) {
+		snprintf(g_job_root, sizeof(g_job_root), "%s", workdir);
+	} else if (!job_project_root(g_job_root, sizeof(g_job_root))) {
+		display_set_echo(ranged(root_msg, strlen(root_msg)));
 		return false;
 	}
 #ifdef _WIN32
@@ -870,7 +893,7 @@ bool job_start_compile(char *command) {
 				}
 			}
 			if (!ok) {
-				display_set_echo("[compile: COMSPEC/cmd.exe not found]");
+				display_set_echo("[job: COMSPEC/cmd.exe not found]");
 				return false;
 			}
 		}
@@ -878,7 +901,7 @@ bool job_start_compile(char *command) {
 			"/C", ranged(g_job_arg0, strlen(g_job_arg0)),
 		};
 		return job_start_argv(ranged(sh, strlen(sh)), argv, 2,
-			ranged(g_job_root, strlen(g_job_root)), JobCompile);
+			ranged(g_job_root, strlen(g_job_root)), kind);
 	}
 #else
 	{
@@ -892,16 +915,29 @@ bool job_start_compile(char *command) {
 			}
 		}
 		if (!ok) {
-			display_set_echo("[compile: /bin/sh not found]");
+			display_set_echo("[job: /bin/sh not found]");
 			return false;
 		}
 		const char[..] argv[2] = {
 			"-c", ranged(g_job_arg0, strlen(g_job_arg0)),
 		};
 		return job_start_argv(ranged(sh, strlen(sh)), argv, 2,
-			ranged(g_job_root, strlen(g_job_root)), JobCompile);
+			ranged(g_job_root, strlen(g_job_root)), kind);
 	}
 #endif
+}
+
+bool job_start_compile(char *command) {
+	if (command != NULL && *command != 0) {
+		snprintf(g_last_compile, sizeof(g_last_compile), "%s", command);
+	}
+	return job_start_shell(command, JobCompile, "[empty compile command]",
+		"[compile: no project root]", NULL);
+}
+
+bool job_start_agent(char *command, char *workdir) {
+	return job_start_shell(command, JobAgent, "[empty agent command]",
+		"[agent: no project root]", workdir);
 }
 
 /* job_cursor_loc: jump target on the current *grep* or *compile* line. */
@@ -1036,7 +1072,8 @@ void job_poll() {
 			break;
 		}
 	}
-	if (g_job_kind == (int)JobCompile && len(g_job_err_buf) > 0) {
+	if ((g_job_kind == (int)JobCompile || g_job_kind == (int)JobAgent) &&
+		len(g_job_err_buf) > 0) {
 		if (len(g_job_buf) > 0) {
 			(void)job_accum_append("\n");
 		}

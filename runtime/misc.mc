@@ -180,12 +180,15 @@ bool cmd_set_eol_mode(bool f, int n) {
 	return true;
 }
 
-// cmd_choose_handle_key drives the EOL choose menu. Returns true if the key was consumed.
+// cmd_choose_handle_key drives horizontal choose menus (EOL, set-agent, …).
 bool cmd_choose_handle_key(uint32_t key) {
 	PromptListener *L = top_listener();
 	Buffer *buf = buffer_current();
 	if (L == NULL || L.kind != ListenerAskChoose) {
 		return false;
+	}
+	if (agent_choose_active()) {
+		return agent_choose_handle_key(key);
 	}
 	int sel = L.ask_phase;
 	if (key == 27 || key == (TermCTL | (uint32_t)'G') || key == 0x07) {

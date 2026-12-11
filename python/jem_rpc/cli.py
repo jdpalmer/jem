@@ -47,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("list", help="command.list")
     sub.add_parser("buf", help="buffer.current")
     sub.add_parser("buffers", help="buffer.list")
+    sub.add_parser("take", help="suggestion.take (pop one M-x agent note)")
 
     run_p = sub.add_parser("run", help="command.run")
     run_p.add_argument("name", help="command name")
@@ -79,6 +80,8 @@ def main(argv: list[str] | None = None) -> int:
                 _print(client.buffer_current())
             elif ns.cmd == "buffers":
                 _print(client.buffer_list())
+            elif ns.cmd == "take":
+                _print(client.suggestion_take())
             elif ns.cmd == "run":
                 args = _parse_args(ns.arg) if ns.arg else None
                 result = client.run(

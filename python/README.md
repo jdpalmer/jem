@@ -34,6 +34,7 @@ jem-rpc init
 jem-rpc list
 jem-rpc run find-file --arg path=/tmp/x.txt
 jem-rpc buf
+jem-rpc take   # suggestion.take — pop one M-x agent note
 ```
 
 Discovery defaults to the platform runtime dir (`…/jem/<instance>.json`),

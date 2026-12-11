@@ -631,6 +631,7 @@ static JsonValue* rpc_caps_result(Pool* p) {
 		"buffer.list",
 		"buffer.current",
 		"buffer.get",
+		"suggestion.take",
 		NULL
 	};
 	if (obj == NULL || methods == NULL) {
@@ -887,7 +888,8 @@ static void rpc_handle_request(int conn_idx, Pool* p, JsonValue* req, const char
 	if (strcmp(method, "command.list") == 0 ||
 		strcmp(method, "buffer.list") == 0 ||
 		strcmp(method, "buffer.current") == 0 ||
-		strcmp(method, "buffer.get") == 0) {
+		strcmp(method, "buffer.get") == 0 ||
+		strcmp(method, "suggestion.take") == 0) {
 		const char* err = NULL;
 		if (!has_id) {
 			return;

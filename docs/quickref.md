@@ -281,6 +281,8 @@ These commands have no default keybinding; invoke them with `M-x`:
 |---------|--------|
 | `grep` | Ripgrep project search → `*grep*` buffer; `Enter` jumps to match |
 | `compile` | Run a build command → `*compile*` buffer; `Enter` visits diagnostic |
+| `agent` | Queue prompt (serial → accumulating `*agent*`); same-file resumes via agent session id |
+| `set-agent` | Pick the default agent CLI from those found on PATH |
 | `home` | Show `*home*` bookmarks + recent files |
 | `bookmark-toggle` | Bookmark or unbookmark the current file |
 | `describe-command` | Show one command name and its description |

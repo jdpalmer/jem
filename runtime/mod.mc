@@ -76,7 +76,8 @@ enum AskStringKind {
 	AskSetVariableValue = 9,
 	AskSearchForward = 10,
 	AskSearchBackward = 11,
-	AskSpawn = 12
+	AskSpawn = 12,
+	AskAgent = 13
 };
 
 enum AskYesNoKind {
@@ -2260,6 +2261,8 @@ void init_commands() {
 		"Toggle search between one buffer and all buffers.");
 	reg_cmd_doc("spawn", cmd_spawn, "Run a shell command.");
 	reg_cmd_doc("spawn-cli", cmd_spawn_cli, "Open an interactive shell.");
+	reg_cmd_doc("agent", cmd_agent, "Queue a suggestion for the default external agent CLI.");
+	reg_cmd_doc("set-agent", cmd_set_agent, "Choose the default agent CLI detected on PATH.");
 	reg_cmd("query-replace", cmd_query_replace);
 	reg_cmd("query-re-replace", cmd_query_re_replace);
 	reg_cmd("toggle-theme", cmd_toggle_theme);
@@ -2492,6 +2495,9 @@ bool runtime_finish_ask_string(int phase, const char *text_in, const char *ask_i
 	if (phase == (int)AskSpawn) {
 		return cmd_spawn_run_prompted(text_copy);
 	}
+	if (phase == (int)AskAgent) {
+		return cmd_agent_enqueue(text_copy);
+	}
 	if (phase == (int)AskCopyRegister) {
 		Window *rw = window_current();
 		size_t tlen = 0;
@@ -2626,6 +2632,8 @@ static void runtime_prompt_message(PromptListener *L, char *dst, size_t cap) {
 		snprintf(dst, cap, "Goto tag: ");
 	} else if (L.ask_phase == (int)AskSpawn) {
 		snprintf(dst, cap, "spawn: ");
+	} else if (L.ask_phase == (int)AskAgent) {
+		snprintf(dst, cap, "Agent prompt: ");
 	} else if (L.ask_phase == (int)AskSearchForward) {
 		snprintf(dst, cap, "search: ");
 	} else if (L.ask_phase == (int)AskSearchBackward) {
@@ -3237,8 +3245,13 @@ static bool handle_key(uint32_t key) {
 		return true;
 	}
 	if (key == (TermCTL | (uint32_t)'G')) {
-		if (job_running()) {
+		/* Agent jobs are async; C-g must not cancel them. */
+		if (job_running() && !job_is_agent()) {
 			job_cancel();
+			return true;
+		}
+		if (job_is_agent()) {
+			display_set_echo("[agent running]");
 			return true;
 		}
 		display_set_echo("Quit");
@@ -3661,6 +3674,7 @@ void runtime_run(const char[..][..] args) {
 
 	while (g_app.running) {
 		job_poll();
+		agent_kick();
 		rpc_poll();
 		if (job_take_tags_changed()) {
 			tags_invalidate();

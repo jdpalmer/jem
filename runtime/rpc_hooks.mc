@@ -181,6 +181,16 @@ static JsonValue* rpc_hook_dispatch(Pool* p, const char* method, const JsonValue
 			return rpc_buffer_json(p, buf, true);
 		}
 	}
+	if (strcmp(method, "suggestion.take") == 0) {
+		JsonValue* one = agent_suggestion_take(p);
+		if (one == NULL) {
+			if (err != NULL) {
+				*err = "out of memory";
+			}
+			return NULL;
+		}
+		return one;
+	}
 	if (err != NULL) {
 		*err = "Method not found";
 	}

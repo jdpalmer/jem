@@ -172,3 +172,7 @@ class Client:
         if name is not None:
             params["name"] = name
         return self.call("buffer.get", params)
+
+    def suggestion_take(self) -> Any:
+        """Pop one pending M-x agent suggestion, or None when the queue is empty."""
+        return self.call("suggestion.take")
