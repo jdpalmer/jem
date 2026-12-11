@@ -1,4 +1,4 @@
-import "buffer";
+#include "buffer"
 
 #include <stdbool.h>
 #include <stdlib.h>
@@ -219,7 +219,19 @@ static void test_buf_mark_remaps_on_edit() {
 	check(buf.mark_ring[0].line == 4 && buf.mark_ring[0].offset == 2);
 }
 
+static void test_load_bare_cr() {
+	Buffer *buf = buffer_new();
+	check(buf != NULL);
+	defer buf.free();
+	check(buf.load_bytes("ab\rcd\r\nef\ngh", strlen("ab\rcd\r\nef\ngh"), EModeLF));
+	check(len(buf.lines) == 4);
+	check(len(buf.lines[1].view()) == 2);
+	check(buf.load_bytes("a\x01b", 3, EModeLF));
+	check(buf.lines[0].display_col_at_offset(3) == 3);
+}
+
 int main() {
+	test_load_bare_cr();
 	test_multiline_insert_undo();
 	test_large_undo_group();
 	test_edit_invalidates_following_syntax();

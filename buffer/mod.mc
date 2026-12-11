@@ -189,7 +189,8 @@ size_t (Line *line).display_col_at_offset(size_t offset) {
 		if (r == (uint32_t)'\t') {
 			col = col + (8 - (col % 8));
 		} else {
-			col = col + utf8_rune_width(r);
+			int w = utf8_rune_width(r);
+			col = col + (w > 0 ? (size_t)w : 1);
 		}
 		i = i + sz;
 	}
@@ -1018,7 +1019,7 @@ bool (Buffer *buf).load_bytes(const char *data, size_t n, EolMode eol) {
 
 	n = len(bytes);
 	for (; i < n; i++) {
-		if (bytes[i] == '\n') {
+		if (bytes[i] == '\n' || (bytes[i] == '\r' && (i + 1 == n || bytes[i + 1] != '\n'))) {
 			count++;
 		}
 	}
@@ -1030,10 +1031,10 @@ bool (Buffer *buf).load_bytes(const char *data, size_t n, EolMode eol) {
 	size_t start = 0;
 	size_t line_i = 0;
 	for (i = 0; i <= n; i++) {
-		if (i == n || bytes[i] == '\n') {
+		if (i == n || bytes[i] == '\n' || bytes[i] == '\r') {
 			size_t end = i;
-			if (eol == EModeCRLF && end > start && bytes[end - 1] == '\r') {
-				end--;
+			if (i + 1 < n && bytes[i] == '\r' && bytes[i + 1] == '\n') {
+				i++;
 			}
 			buf.lines = ranged(ptr(buf.lines), line_i + 1, cap(buf.lines));
 			if (!make_line(&buf.lines[line_i], buf, bytes[start..end])) {

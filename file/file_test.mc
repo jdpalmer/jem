@@ -1,11 +1,11 @@
-import "file";
-import "buffer";
-import "window";
-import "display";
-import "fs";
-import "os";
-import "path";
-import "str";
+#include "file"
+#include "buffer"
+#include "window"
+#include "display"
+#include "fs"
+#include "os"
+#include "path"
+#include "str"
 
 #include <stdbool.h>
 #include <stdlib.h>
