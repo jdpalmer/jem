@@ -93,8 +93,8 @@ static void tag_db_free(TagDb *db) {
 	for (auto *e : db.entries) {
 		tag_entry_free(e);
 	}
-	release(&db.entries);
-	release(&db.by_name);
+	free(db.entries);
+	free(db.by_name);
 	memset(db, 0, sizeof(*db));
 }
 
@@ -131,7 +131,7 @@ void tags_list_free(TagList *list) {
 			free(e);
 		}
 	}
-	release(&list.items);
+	free(list.items);
 }
 
 static bool tag_list_append(TagList *list, TagEntry *entry) {
@@ -245,7 +245,7 @@ static bool tag_db_rebuild_index() {
 	size_t width = 1;
 	size_t i = 0;
 	size_t n = len(g_tags.entries);
-	release(&g_tags.by_name);
+	free(g_tags.by_name);
 	if (n == 0) {
 		return true;
 	}
@@ -259,7 +259,7 @@ static bool tag_db_rebuild_index() {
 	pool p {
 		TagEntry *[..] tmp = p.alloc(TagEntry *, n);
 		if (ptr(tmp) == NULL) {
-			release(&g_tags.by_name);
+			free(g_tags.by_name);
 			return false;
 		}
 		while (width < n) {

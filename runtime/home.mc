@@ -5,6 +5,7 @@
 #include "markring"
 #include "job"
 #include "mode"
+#include "os"
 #include "str"
 
 #include <stdbool.h>
@@ -71,7 +72,72 @@ static bool home_append_path(Buffer *buf, const char *path) {
 	return true;
 }
 
+/* Strip trailing newline from #embed VERSION. */
+static void home_version_into(char *out, size_t cap) {
+	const char[..] ver = app_version;
+	size_t vlen = len(ver);
+	if (out == NULL || cap == 0) {
+		return;
+	}
+	*out = 0;
+	while (vlen > 0 && (ver[vlen - 1] == '\n' || ver[vlen - 1] == '\r')) {
+		vlen--;
+	}
+	if (vlen == 0) {
+		return;
+	}
+	if (vlen >= cap) {
+		vlen = cap - 1;
+	}
+	snprintf(out, cap, "%.*s", (int)vlen, ptr(ver));
+}
+
+/* user@host via os_username + os_hostname. */
+static void home_user_host_into(char *out, size_t cap) {
+	char user[128] = {0};
+	char host[256] = {0};
+	if (out == NULL || cap == 0) {
+		return;
+	}
+	*out = 0;
+	pool p {
+		auto (u, uok) = os_username(&p);
+		if (uok && len(u) > 0) {
+			snprintf(user, sizeof(user), "%.*s", (int)len(u), ptr(u));
+		}
+		auto (h, hok) = os_hostname(&p);
+		if (hok && len(h) > 0) {
+			snprintf(host, sizeof(host), "%.*s", (int)len(h), ptr(h));
+		}
+	}
+	if (user[0] != 0 && host[0] != 0) {
+		snprintf(out, cap, "%s@%s", user, host);
+	} else if (user[0] != 0) {
+		snprintf(out, cap, "%s", user);
+	} else if (host[0] != 0) {
+		snprintf(out, cap, "%s", host);
+	}
+}
+
+/* clear() leaves a blank line 1; write into it instead of appending past it. */
+static bool home_set_line1(Buffer *buf, const char *text) {
+	if (buf == NULL || text == NULL) {
+		return false;
+	}
+	Line *line = buf.line(1);
+	if (line == NULL) {
+		return false;
+	}
+	Location begin = { .line = 1, .offset = 0 };
+	Location end = { .line = 1, .offset = line.byte_len() };
+	return buf.replace_raw(begin, end, text, strlen(text), NULL);
+}
+
 static bool home_fill(Buffer *buf) {
+	char ver[32] = {0};
+	char title[64] = {0};
+	char who[384] = {0};
+	char heading[64] = {0};
 	if (buf == NULL) {
 		return false;
 	}
@@ -81,18 +147,29 @@ static bool home_fill(Buffer *buf) {
 	buf.lang_mode = LModeMarkdown;
 	buf.is_changed = false;
 
-	if (buf.append_line("# Home") == NULL) {
+	home_version_into(ver, sizeof(ver));
+	if (ver[0] != 0) {
+		snprintf(title, sizeof(title), "# jem (%s)", ver);
+	} else {
+		snprintf(title, sizeof(title), "# jem");
+	}
+	if (!home_set_line1(buf, title)) {
+		return false;
+	}
+	if (buf.append_line("Welcome to a text editor written in %C in the microemacs tradition.") == NULL) {
 		return false;
 	}
 	if (buf.append_line("") == NULL) {
 		return false;
 	}
-	if (buf.append_line("## Bookmarks") == NULL) {
+
+	int nb = state_bookmark_count();
+	snprintf(heading, sizeof(heading), "## Bookmarks (%d)", nb);
+	if (buf.append_line(ranged(heading, strlen(heading))) == NULL) {
 		return false;
 	}
-	int nb = state_bookmark_count();
 	if (nb == 0) {
-		if (buf.append_line("(none)") == NULL) {
+		if (buf.append_line("No bookmarks yet — M-x bookmark-toggle") == NULL) {
 			return false;
 		}
 	} else {
@@ -110,12 +187,14 @@ static bool home_fill(Buffer *buf) {
 	if (buf.append_line("") == NULL) {
 		return false;
 	}
-	if (buf.append_line("## Recent") == NULL) {
+
+	int nr = state_recent_count();
+	snprintf(heading, sizeof(heading), "## Recent (%d)", nr);
+	if (buf.append_line(ranged(heading, strlen(heading))) == NULL) {
 		return false;
 	}
-	int nr = state_recent_count();
 	if (nr == 0) {
-		if (buf.append_line("(none)") == NULL) {
+		if (buf.append_line("No recent files") == NULL) {
 			return false;
 		}
 	} else {
@@ -130,6 +209,23 @@ static bool home_fill(Buffer *buf) {
 			}
 		}
 	}
+
+	if (buf.append_line("") == NULL) {
+		return false;
+	}
+	if (buf.append_line("---") == NULL) {
+		return false;
+	}
+	if (buf.append_line("Enter open · Esc+x commands · M-x home refresh") == NULL) {
+		return false;
+	}
+	home_user_host_into(who, sizeof(who));
+	if (who[0] != 0) {
+		if (buf.append_line(ranged(who, strlen(who))) == NULL) {
+			return false;
+		}
+	}
+
 	buf.is_changed = false;
 	buf.cursor.line = 1;
 	buf.cursor.offset = 0;
