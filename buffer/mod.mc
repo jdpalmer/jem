@@ -53,6 +53,7 @@ struct Buffer {
 	int fill_col;
 	IndentConfig indent;
 	bool whitespace_cleanup;
+	bool soft_wrap;
 	char[..] name; /* owned heap */
 	char[..] file_name; /* owned heap */
 	int64_t file_mtime_ns; /* last known on-disk mtime; 0 = unset */

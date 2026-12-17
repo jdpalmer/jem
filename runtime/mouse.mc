@@ -51,12 +51,39 @@ static void window_set_top_line(Window *win, int line) {
 		line = nlines;
 	}
 	win.top_line = line;
+	win.top_vrow = 0;
 	win.should_redraw = true;
 }
 
 /* Scroll viewport by n lines (positive = down). Keeps cursor visible. */
 static void window_scroll(Window *win, int n) {
 	if (win == NULL || win.buffer == NULL || n == 0) {
+		return;
+	}
+	if (window_soft_wrap(win)) {
+		int width = wrap_content_width(win);
+		int top_abs = wrap_abs_vrow(win.buffer, win.top_line, win.top_vrow, width);
+		int target = top_abs + n;
+		if (target < 0) {
+			target = 0;
+		}
+		wrap_set_top_abs(win, target);
+		if (win == window_current()) {
+			int row = wrap_cursor_row_in_window(win);
+			if (row < 0 || row >= win.height) {
+				int edge = n > 0 ? win.height - 1 : 0;
+				if (edge < 0) {
+					edge = 0;
+				}
+				auto (bline, seg) = wrap_screen_row_to_seg(win, edge);
+				Line *ln = win.buffer.line(bline);
+				Location loc = {
+					.line = bline,
+					.offset = wrap_vpos_to_offset(ln, width, seg, 0)
+				};
+				win.set_cursor(loc);
+			}
+		}
 		return;
 	}
 	int nlines = win.buffer.line_count_i();

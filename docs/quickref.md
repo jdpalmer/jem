@@ -312,7 +312,7 @@ modes are supported internally but are not auto-detected from the file name.
 | `.py` | Python |
 | `.c`, `.h` | C |
 | `.java` | Java |
-| `.md`, `.markdown` | Markdown |
+| `.md`, `.markdown` | Markdown (soft-wraps at `fill-column`; other modes truncate with `$` / horizontal scroll) |
 | `.html`, `.htm` | HTML/XML |
 | `.css` | CSS |
 | `.js` | JavaScript |
@@ -467,7 +467,7 @@ Fields after the indicators:
 - **Language** mode name (e.g. `C`, `Go`, `Python`)
 - **Git** branch name (when inside a git repository)
 - **Position**: percentage, line number, and column (`L<n> C<n>`)
-- **`^`** at column 80 marks the fill column
+- **`^`** marks the fill column (`fill-column`; also the Markdown soft-wrap width)
 - **`Esc+x = Command Palette`** hint on the right
 
 ---

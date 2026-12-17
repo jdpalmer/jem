@@ -152,7 +152,11 @@ void paint_modeline(Window *win, int row) {
 	} else {
 		snprintf(fitted, sizeof(fitted), "[No File]");
 	}
-	int marker_col = gutter_w + 79 - win.h_scroll;
+	int fill = 80;
+	if (win.buffer.fill_col > 0) {
+		fill = win.buffer.fill_col;
+	}
+	int marker_col = gutter_w + fill - 1 - win.h_scroll;
 	int hint_col = cols - hint_len;
 
 	if (win.buffer.is_changed) {

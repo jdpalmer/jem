@@ -366,6 +366,7 @@ static int job_fill_grep(Buffer *buf, char *raw, size_t n, char *pattern, bool t
 	buf.clear();
 	buf.set_file_name(str_empty());
 	buf.lang_mode = LModeMarkdown;
+	buf.soft_wrap = true;
 	buf.is_changed = false;
 
 	{
@@ -501,6 +502,7 @@ static int job_fill_compile(Buffer *buf, char *raw, size_t n, char *command, int
 	buf.clear();
 	buf.set_file_name(str_empty());
 	buf.lang_mode = LModeMarkdown;
+	buf.soft_wrap = true;
 	buf.is_changed = false;
 
 	{

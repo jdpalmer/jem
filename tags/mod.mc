@@ -1484,6 +1484,7 @@ static bool tags_show_match_list(TagList *matches, char *title) {
 	buf.clear();
 	buf.set_file_name(str_empty());
 	buf.lang_mode = LModeMarkdown;
+	buf.soft_wrap = true;
 	buf.is_changed = false;
 	if (title != NULL) {
 		snprintf(header, sizeof(header), "# %s", title);

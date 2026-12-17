@@ -348,6 +348,7 @@ bool tags_show_details(TagEntry *entry) {
 	buf.clear();
 	buf.set_file_name(str_empty());
 	buf.lang_mode = LModeMarkdown;
+	buf.soft_wrap = true;
 	buf.is_changed = false;
 	snprintf(line, sizeof(line), "# %s", entry.name);
 	if (!tag_detail_append(buf, ranged(line, strlen(line)))) {

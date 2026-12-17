@@ -25,6 +25,7 @@ struct SearchSpan {
 struct Window {
 	Buffer *buffer;
 	int top_line;
+	int top_vrow; /* visual segment within top_line when soft_wrap */
 	Location cursor;
 	Location mark;
 	ssize_t goal_col;
@@ -73,6 +74,7 @@ Window *window_create() {
 	}
 	win.buffer = buffer_current();
 	win.top_line = 1;
+	win.top_vrow = 0;
 	win.cursor.line = 1;
 	win.cursor.offset = 0;
 	win.mark.line = 0;
@@ -149,11 +151,13 @@ void window_switch_buffer([[retains]] Buffer *buf) {
 	cw.should_update_mode_line = true;
 	cw.should_redraw = true;
 	cw.top_line = 1;
+	cw.top_vrow = 0;
 	cw.h_scroll = 0;
 	for (; i < window_active.count; i++) {
 		Window *win = window_active.windows[i];
 		if (win != NULL && win != cw && win.buffer == buf) {
 			cw.top_line = win.top_line;
+			cw.top_vrow = win.top_vrow;
 			cw.cursor = win.cursor;
 			cw.mark = win.mark;
 			cw.goal_col = win.goal_col;
@@ -184,6 +188,7 @@ void window_replace_buffer(Buffer *old, [[retains]] Buffer *replacement) {
 		win.cursor = replacement.cursor;
 		win.mark = replacement.mark;
 		win.top_line = 1;
+		win.top_vrow = 0;
 		win.h_scroll = 0;
 		win.should_redraw = true;
 		win.should_update_mode_line = true;
@@ -237,6 +242,13 @@ static void sync_goal_col(Window *win) {
 		win.goal_col = 0;
 		return;
 	}
+	if (window_soft_wrap(win)) {
+		int width = wrap_content_width(win);
+		auto (seg, col) = wrap_loc_to_vpos(line, width, win.cursor.offset);
+		(void)seg;
+		win.goal_col = col;
+		return;
+	}
 	win.goal_col = (ssize_t)line.display_col_at_offset(win.cursor.offset);
 }
 
@@ -257,7 +269,14 @@ static void apply_goal_col(Window *win) {
 		return;
 	}
 	if (win.goal_col < 0) {
-		win.goal_col = (ssize_t)line.display_col_at_offset(win.cursor.offset);
+		sync_goal_col(win);
+	}
+	if (window_soft_wrap(win)) {
+		int width = wrap_content_width(win);
+		auto (seg, col) = wrap_loc_to_vpos(line, width, win.cursor.offset);
+		(void)col;
+		win.cursor.offset = wrap_vpos_to_offset(line, width, seg, (int)win.goal_col);
+		return;
 	}
 	win.cursor.offset = line.offset_at_display_col((size_t)win.goal_col);
 }
@@ -278,22 +297,49 @@ void (Window *win).move_vertical(int delta) {
 		return;
 	}
 	ensure_goal_col(win);
-	int nlines = win.buffer.line_count_i();
-	if (delta > 0) {
-		if (win.cursor.line + delta <= nlines) {
-			win.cursor.line = win.cursor.line + delta;
+	if (!window_soft_wrap(win)) {
+		int nlines = win.buffer.line_count_i();
+		if (delta > 0) {
+			if (win.cursor.line + delta <= nlines) {
+				win.cursor.line = win.cursor.line + delta;
+			} else {
+				win.cursor.line = nlines;
+			}
 		} else {
-			win.cursor.line = nlines;
+			int n = -delta;
+			if (win.cursor.line > n) {
+				win.cursor.line = win.cursor.line - n;
+			} else {
+				win.cursor.line = 1;
+			}
 		}
-	} else {
-		int n = -delta;
-		if (win.cursor.line > n) {
-			win.cursor.line = win.cursor.line - n;
-		} else {
-			win.cursor.line = 1;
-		}
+		apply_goal_col(win);
+		mark_moved(win);
+		return;
 	}
-	apply_goal_col(win);
+	int width = wrap_content_width(win);
+	Line *line = win.buffer.line(win.cursor.line);
+	auto (seg, col) = wrap_loc_to_vpos(line, width, win.cursor.offset);
+	(void)col;
+	int abs = wrap_abs_vrow(win.buffer, win.cursor.line, seg, width);
+	int nlines = win.buffer.line_count_i();
+	Line *last = win.buffer.line(nlines);
+	int last_segs = wrap_seg_count(last, width);
+	if (last_segs < 1) {
+		last_segs = 1;
+	}
+	int max_abs = wrap_abs_vrow(win.buffer, nlines, last_segs - 1, width);
+	int target = abs + delta;
+	if (target < 0) {
+		target = 0;
+	}
+	if (target > max_abs) {
+		target = max_abs;
+	}
+	auto (tline, tseg) = wrap_abs_to_loc(win.buffer, target, width);
+	win.cursor.line = tline;
+	line = win.buffer.line(tline);
+	win.cursor.offset = wrap_vpos_to_offset(line, width, tseg, (int)win.goal_col);
 	mark_moved(win);
 }
 
@@ -497,17 +543,35 @@ void (Window *win).ensure_visible() {
 	if (win.height <= 0) {
 		return;
 	}
-	if (win.cursor.line < win.top_line) {
-		win.top_line = win.cursor.line;
-		win.should_redraw = true;
-	}
-	int bottom = win.top_line + win.height - 1;
-	if (win.cursor.line > bottom) {
-		win.top_line = win.cursor.line - win.height + 1;
-		if (win.top_line < 1) {
-			win.top_line = 1;
+	if (!window_soft_wrap(win)) {
+		win.top_vrow = 0;
+		if (win.cursor.line < win.top_line) {
+			win.top_line = win.cursor.line;
+			win.should_redraw = true;
 		}
-		win.should_redraw = true;
+		int bottom = win.top_line + win.height - 1;
+		if (win.cursor.line > bottom) {
+			win.top_line = win.cursor.line - win.height + 1;
+			if (win.top_line < 1) {
+				win.top_line = 1;
+			}
+			win.should_redraw = true;
+		}
+		return;
+	}
+	int width = wrap_content_width(win);
+	Line *line = win.buffer.line(win.cursor.line);
+	auto (seg, col) = wrap_loc_to_vpos(line, width, win.cursor.offset);
+	(void)col;
+	int cur_abs = wrap_abs_vrow(win.buffer, win.cursor.line, seg, width);
+	int top_abs = wrap_abs_vrow(win.buffer, win.top_line, win.top_vrow, width);
+	if (cur_abs < top_abs) {
+		wrap_set_top_abs(win, cur_abs);
+		return;
+	}
+	int bottom_abs = top_abs + win.height - 1;
+	if (cur_abs > bottom_abs) {
+		wrap_set_top_abs(win, cur_abs - win.height + 1);
 	}
 }
 
@@ -524,6 +588,7 @@ bool window_split() {
 	nw.cursor = cur.cursor;
 	nw.mark = cur.mark;
 	nw.top_line = cur.top_line;
+	nw.top_vrow = cur.top_vrow;
 	window_retile();
 	window_select(nw);
 	return true;
@@ -608,9 +673,26 @@ void window_remap_after_edit(Buffer *buf, Location begin, Location end, Location
 		buffer_clamp_location(buf, &w.mark);
 		if (w.top_line > nlines) {
 			w.top_line = nlines;
+			w.top_vrow = 0;
 		}
 		if (w.top_line < 1) {
 			w.top_line = 1;
+			w.top_vrow = 0;
+		}
+		if (w.top_vrow < 0) {
+			w.top_vrow = 0;
+		}
+		if (window_soft_wrap(w)) {
+			Line *tl = buf.line(w.top_line);
+			int segs = wrap_seg_count(tl, wrap_content_width(w));
+			if (segs < 1) {
+				segs = 1;
+			}
+			if (w.top_vrow >= segs) {
+				w.top_vrow = segs - 1;
+			}
+		} else {
+			w.top_vrow = 0;
 		}
 		if (w.search_span_count > 0) {
 			w.search_span_count = 0;

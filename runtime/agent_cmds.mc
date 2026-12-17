@@ -453,6 +453,7 @@ static void agent_on_job_done(int exit_code, char* raw, size_t n, bool truncated
 		bool was_ro = buf.is_readonly;
 		buf.is_readonly = false;
 		buf.lang_mode = LModeMarkdown;
+		buf.soft_wrap = true;
 		if (buf.line_count_i() > 1 ||
 			(buf.line(1) != NULL && buf.line(1).byte_len() > 0)) {
 			(void)buf.append_line("");

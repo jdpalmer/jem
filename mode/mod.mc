@@ -235,6 +235,7 @@ void mode_apply_from_path(Buffer *buf, const char[..] path) {
 	}
 	buf.lang_mode = mode_detect(path);
 	buf.indent = mode_indent_default(buf.lang_mode);
+	buf.soft_wrap = buf.lang_mode == LModeMarkdown;
 	if (buf.lang_mode == LModeC) {
 		mode_guess_indent(buf);
 	}

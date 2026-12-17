@@ -426,7 +426,7 @@ static void paint_gutter(Window *win, int screen_row, int lineno) {
 	}
 	if (width >= 2) {
 		uint32_t clip = (uint32_t)' ';
-		if (win.h_scroll > 0) {
+		if (win.h_scroll > 0 && !window_soft_wrap(win)) {
 			clip = (uint32_t)'<';
 		}
 		put_rune(&g_screen, screen_row, width - 1, clip, st);
@@ -455,9 +455,11 @@ void paint_blank_row(Window *win, int screen_row) {
 	paint_gutter(win, screen_row, 0);
 }
 
-void paint_line_text(Window *win, int screen_row, int buf_line, SelState *sel) {
+/* Paint bytes [seg_start, seg_end) of buf_line. gutter_lineno 0 = continuation (blank gutter num).
+ * soft_seg: no h_scroll / no $ truncation; dcol starts at 0 for the segment. */
+static void paint_line_segment(Window *win, int screen_row, int buf_line,
+	size_t seg_start, size_t seg_end, int gutter_lineno, bool soft_seg, SelState *sel) {
 	int dcol = 0;
-	size_t i = 0;
 	ssize_t sel_start = -1;
 	size_t sel_end = 0;
 	TextStyle def = style_default();
@@ -469,13 +471,19 @@ void paint_line_text(Window *win, int screen_row, int buf_line, SelState *sel) {
 		return;
 	}
 	int gutter = window_gutter_width(win);
-	int h_scroll = win.h_scroll;
+	int h_scroll = soft_seg ? 0 : win.h_scroll;
 	if (h_scroll < 0) {
 		h_scroll = 0;
 	}
 	int cols = term_cols();
 	char[..] v = line.view();
 	size_t line_len = len(v);
+	if (seg_end > line_len) {
+		seg_end = line_len;
+	}
+	if (seg_start > seg_end) {
+		seg_start = seg_end;
+	}
 	sel_line(sel, buf_line, line_len, &sel_start, &sel_end);
 
 	/* highlight if needed (structure-only parse may set syntax_valid without styles) */
@@ -497,24 +505,28 @@ void paint_line_text(Window *win, int screen_row, int buf_line, SelState *sel) {
 	}
 	TextStyle[..] styles = line.styles;
 
-	if (line_len == 0) {
+	if (seg_start == seg_end) {
 		int fill = gutter;
-		if (sel_start >= 0) {
+		if (sel_start >= 0 && soft_seg) {
+			paint_content_cell(screen_row, 0, 0, gutter, (uint32_t)' ', selection_style(def));
+			fill = gutter + 1;
+		} else if (sel_start >= 0 && !soft_seg) {
 			paint_content_cell(screen_row, 0, h_scroll, gutter, (uint32_t)' ', selection_style(def));
 			fill = gutter + 1;
-			if (fill < gutter) {
-				fill = gutter;
-			}
+		}
+		if (fill < gutter) {
+			fill = gutter;
 		}
 		while (fill < cols) {
 			put_rune(&g_screen, screen_row, fill, (uint32_t)' ', def);
 			fill++;
 		}
-		paint_gutter(win, screen_row, buf_line);
+		paint_gutter(win, screen_row, gutter_lineno);
 		return;
 	}
 
-	while (i < line_len) {
+	size_t i = seg_start;
+	while (i < seg_end) {
 		auto (r, sz) = v.decode_rune(i);
 		TextStyle st = def;
 		if (sz == 0) {
@@ -539,10 +551,13 @@ void paint_line_text(Window *win, int screen_row, int buf_line, SelState *sel) {
 			w = r == '\t' ? 8 : 1;
 		}
 		int scol = gutter + (dcol - h_scroll);
-		if (dcol >= h_scroll && scol >= cols) {
+		if (!soft_seg && dcol >= h_scroll && scol >= cols) {
 			if (cols > 0) {
 				put_rune(&g_screen, screen_row, cols - 1, (uint32_t)'$', def);
 			}
+			break;
+		}
+		if (soft_seg && scol >= cols) {
 			break;
 		}
 		if (r == '\t') {
@@ -577,7 +592,16 @@ void paint_line_text(Window *win, int screen_row, int buf_line, SelState *sel) {
 			fill++;
 		}
 	}
-	paint_gutter(win, screen_row, buf_line);
+	paint_gutter(win, screen_row, gutter_lineno);
+}
+
+void paint_line_text(Window *win, int screen_row, int buf_line, SelState *sel) {
+	Line *line = win.buffer.line(buf_line);
+	if (line == NULL) {
+		paint_blank_row(win, screen_row);
+		return;
+	}
+	paint_line_segment(win, screen_row, buf_line, 0, line.byte_len(), buf_line, false, sel);
 }
 
 void paint_echo(int row) {
@@ -894,6 +918,9 @@ static void apply_hardware_scroll(Window *win, int old_top) {
 	if (win.bottom_align) {
 		return;
 	}
+	if (window_soft_wrap(win)) {
+		return;
+	}
 	if (old_top == win.top_line) {
 		return;
 	}
@@ -947,6 +974,13 @@ static void adjust_hscroll(Window *win) {
 	if (win == NULL || win.buffer == NULL || win != window_current()) {
 		return;
 	}
+	if (window_soft_wrap(win)) {
+		if (win.h_scroll != 0) {
+			win.h_scroll = 0;
+			win.should_redraw = true;
+		}
+		return;
+	}
 	int gutter_w = window_gutter_width(win);
 	Line *line = win.buffer.line(win.cursor.line);
 	if (line == NULL) {
@@ -985,7 +1019,30 @@ static void paint_window_body(Window *win) {
 	}
 	sel_init(&sel, win);
 	int pad = content_row_offset(win);
-	int line_number = win.top_line;
+	if (!window_soft_wrap(win)) {
+		int line_number = win.top_line;
+		for (; r < win.height; r++) {
+			int row = win.screen_top_row + r;
+			if (row >= term_rows()) {
+				break;
+			}
+			if (r < pad) {
+				paint_blank_row(win, row);
+				continue;
+			}
+			if (line_number <= win.buffer.line_count_i()) {
+				paint_line_text(win, row, line_number, &sel);
+				line_number++;
+			} else {
+				paint_blank_row(win, row);
+			}
+		}
+		return;
+	}
+	int width = wrap_content_width(win);
+	int nlines = win.buffer.line_count_i();
+	int bline = win.top_line;
+	int seg = win.top_vrow;
 	for (; r < win.height; r++) {
 		int row = win.screen_top_row + r;
 		if (row >= term_rows()) {
@@ -995,11 +1052,29 @@ static void paint_window_body(Window *win) {
 			paint_blank_row(win, row);
 			continue;
 		}
-		if (line_number <= win.buffer.line_count_i()) {
-			paint_line_text(win, row, line_number, &sel);
-			line_number++;
-		} else {
+		if (bline < 1 || bline > nlines) {
 			paint_blank_row(win, row);
+			continue;
+		}
+		Line *line = win.buffer.line(bline);
+		int segs = wrap_seg_count(line, width);
+		if (seg < 0) {
+			seg = 0;
+		}
+		if (seg >= segs) {
+			bline++;
+			seg = 0;
+			r--;
+			continue;
+		}
+		size_t start = wrap_seg_start(line, width, seg);
+		size_t end = wrap_seg_end(line, width, seg);
+		int gutter_lineno = seg == 0 ? bline : 0;
+		paint_line_segment(win, row, bline, start, end, gutter_lineno, true, &sel);
+		seg++;
+		if (seg >= segs) {
+			bline++;
+			seg = 0;
 		}
 	}
 }
@@ -1007,6 +1082,10 @@ static void paint_window_body(Window *win) {
 static void paint_cursor_line(Window *win) {
 	SelState sel = {0};
 	if (win == NULL || win.buffer == NULL) {
+		return;
+	}
+	if (window_soft_wrap(win)) {
+		paint_window_body(win);
 		return;
 	}
 	sel_init(&sel, win);
@@ -1069,6 +1148,10 @@ int display_cursor_row() {
 	Window *cur = window_current();
 	if (cur == NULL || cur.buffer == NULL) {
 		return 0;
+	}
+	if (window_soft_wrap(cur)) {
+		int row_in = wrap_cursor_row_in_window(cur);
+		return cur.screen_top_row + content_row_offset(cur) + row_in;
 	}
 	return cur.screen_top_row + content_row_offset(cur) + (cur.cursor.line - cur.top_line);
 }
@@ -1262,8 +1345,14 @@ void display_update() {
 		Line *line = cur.buffer.line(cur.cursor.line);
 		int cursor_row = cur.screen_top_row + content_row_offset(cur) + (cur.cursor.line - cur.top_line);
 		int cursor_col = window_gutter_width(cur);
-		if (line != NULL) {
-			int gutter_w = cursor_col;
+		int gutter_w = cursor_col;
+		if (window_soft_wrap(cur) && line != NULL) {
+			int width = wrap_content_width(cur);
+			auto (seg, col) = wrap_loc_to_vpos(line, width, cur.cursor.offset);
+			(void)seg;
+			cursor_row = cur.screen_top_row + content_row_offset(cur) + wrap_cursor_row_in_window(cur);
+			cursor_col = gutter_w + col;
+		} else if (line != NULL) {
 			cursor_col = gutter_w + (int)line.display_col_at_offset(cur.cursor.offset) - cur.h_scroll;
 			if (cursor_col < gutter_w) {
 				cursor_col = gutter_w;
@@ -1310,6 +1399,24 @@ Location display_mouse_loc_in_window(Window *win) {
 	int nlines = win.buffer.line_count_i();
 	if (nlines < 1) {
 		nlines = 1;
+	}
+	if (window_soft_wrap(win)) {
+		int width = wrap_content_width(win);
+		auto (bline, seg) = wrap_screen_row_to_seg(win, row_in);
+		if (bline < 1) {
+			bline = 1;
+		}
+		if (bline > nlines) {
+			bline = nlines;
+		}
+		int text_col = col - gutter;
+		if (text_col < 0) {
+			text_col = 0;
+		}
+		Line *line = win.buffer.line(bline);
+		loc.line = bline;
+		loc.offset = line != NULL ? wrap_vpos_to_offset(line, width, seg, text_col) : 0;
+		return loc;
 	}
 	int bline = win.top_line + row_in;
 	if (bline < 1) {

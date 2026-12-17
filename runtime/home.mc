@@ -145,6 +145,7 @@ static bool home_fill(Buffer *buf) {
 	buf.clear();
 	buf.set_file_name(str_empty());
 	buf.lang_mode = LModeMarkdown;
+	buf.soft_wrap = true;
 	buf.is_changed = false;
 
 	home_version_into(ver, sizeof(ver));
