@@ -6,13 +6,13 @@
 
 void markring_push(Location loc) {
 	Buffer *buf = buffer_current();
-	int i = buf.mark_ring_count;
 	if (buf == NULL || loc.line == 0) {
 		return;
 	}
-	if (buf.mark_ring_count == BufferMarkRingMax) {
-		buf.mark_ring_count--;
+	if (buf.mark_ring_count >= BufferMarkRingMax) {
+		buf.mark_ring_count = BufferMarkRingMax - 1;
 	}
+	int i = buf.mark_ring_count;
 	for (; i > 0; i--) {
 		buf.mark_ring[i] = buf.mark_ring[i - 1];
 	}
